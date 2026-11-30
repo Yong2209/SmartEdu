@@ -502,6 +502,28 @@ table.tt td:first-child{border-left:0;text-align:center;vertical-align:middle;ba
 .saved-actions{display:flex;gap:6px;flex-wrap:wrap}
 .saved-actions button,.compare-pick{border:1px solid #dfe2ec;background:#fff;border-radius:8px;padding:7px 10px;color:#4b5570;font-size:12px;cursor:pointer}
 .saved-actions button:hover,.compare-pick:hover{border-color:var(--primary);color:var(--primary)}
+.saved-schedule-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px}
+.saved-schedule-card{padding:20px;background:#fff;border:1px solid var(--border);border-radius:16px;box-shadow:0 3px 12px rgba(40,43,82,.035)}
+.saved-schedule-card:hover{border-color:#c7c2f6;box-shadow:0 10px 24px rgba(58,48,122,.08)}
+.saved-card-title{display:flex;align-items:flex-start;gap:12px}
+.saved-card-icon{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;border-radius:12px;background:#efedff;color:var(--primary)}
+.saved-card-icon svg{width:21px;height:21px}
+.saved-card-title h3{font-size:15px;line-height:1.4;overflow-wrap:anywhere}
+.saved-card-title p{margin-top:4px;color:var(--muted);font-size:12px}
+.saved-card-meta{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0;padding:13px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.saved-card-meta span{color:var(--muted);font-size:11px}.saved-card-meta b{display:block;margin-top:4px;color:#303951;font-size:13px}
+.saved-card-actions{display:flex;gap:8px;flex-wrap:wrap}
+.saved-card-actions button{min-height:36px;padding:0 11px;border:1px solid #dfe2ec;border-radius:9px;background:#fff;color:#4b5570;font-size:12px;font-weight:600;cursor:pointer}
+.saved-card-actions button:first-child{border-color:var(--primary);background:var(--primary);color:#fff}
+.saved-card-actions button:hover{border-color:var(--primary);color:var(--primary)}
+.saved-card-actions button:first-child:hover{background:var(--primary-dark);color:#fff}
+.saved-detail-box{overflow:hidden;background:#fff;border:1px solid var(--border);border-radius:16px}
+.saved-detail-head{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:18px 22px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.saved-detail-head h2{font-size:18px}.saved-detail-head p{margin-top:5px;color:var(--muted);font-size:12px}
+.saved-week-wrap{overflow-x:auto}.saved-week-table{min-width:900px}
+.opt-save-action{width:100%;margin-top:12px;padding:8px 10px;border:1px solid #dfe2ec;border-radius:9px;background:#fff;color:var(--primary);font-size:12px;font-weight:600;cursor:pointer}
+.opt-save-action:hover{border-color:var(--primary);background:#f8f7ff}
+.opt-save-action:disabled{border-color:#c5e9db;background:#effaf5;color:#16805d;cursor:default}
 .cmp-check{display:flex;align-items:center;gap:8px;margin:12px 0;font-size:12px;color:#4b5570}
 .cmp-check input{accent-color:var(--primary)}
 .check-details{padding:12px 18px;margin:0 14px 10px;border-radius:10px;background:#f8f9fc;color:#4b5570;font-size:11.5px;line-height:1.55}
@@ -588,6 +610,8 @@ table.tt td:first-child{border-left:0;text-align:center;vertical-align:middle;ba
   .toolbar{flex-wrap:wrap}.search-box{flex:1 1 100%}.form-grid{grid-template-columns:1fr}
   .ops,.wrong-grid{grid-template-columns:1fr}
   .modal{padding:22px 18px}
+  .saved-card-meta{grid-template-columns:1fr 1fr}
+  .saved-detail-head{padding:16px}
   .st-line{width:28px}
 }
 @media print{
@@ -627,6 +651,10 @@ table.tt td:first-child{border-left:0;text-align:center;vertical-align:middle;ba
       <button data-page="schedule">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
         <span>Lập thời khóa biểu</span>
+      </button>
+      <button data-page="saved-schedules">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h12l4 4v14H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M7 3v6h10V3M8 21v-7h8v7"/></svg>
+        <span>Lịch đã lưu</span>
       </button>
       <button data-page="profile">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>
@@ -1034,6 +1062,35 @@ table.tt td:first-child{border-left:0;text-align:center;vertical-align:middle;ba
         </div>
       </section>
 
+      <!-- ===== THƯ VIỆN LỊCH CÁ NHÂN ===== -->
+      <section class="page" id="page-saved-schedules">
+        <div class="page-head">
+          <div>
+            <div class="eyebrow">THƯ VIỆN CÁ NHÂN</div>
+            <h1 class="page-title">Lịch đã lưu</h1>
+            <p class="page-sub">Các phương án thời khóa biểu được lưu trong tài khoản SmartEdu của bạn.</p>
+          </div>
+          <button class="btn-primary" id="refreshSavedSchedules" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2"/></svg>
+            Làm mới
+          </button>
+        </div>
+        <div class="saved-schedule-grid" id="savedSchedulesList" aria-live="polite"></div>
+        <section class="saved-detail-box" id="savedScheduleDetail" hidden>
+          <div class="saved-detail-head">
+            <div><h2 id="savedDetailTitle"></h2><p id="savedDetailMeta"></p></div>
+            <button class="btn-outline" id="backToSavedSchedules" type="button">Quay lại thư viện</button>
+          </div>
+          <div class="week-nav" style="justify-content:flex-end;padding:12px 18px 0"><span id="savedWeekLabel">Lịch lặp theo tuần</span></div>
+          <div class="saved-week-wrap">
+            <table class="tt saved-week-table">
+              <thead><tr><th></th><th>Thứ 2</th><th>Thứ 3</th><th>Thứ 4</th><th>Thứ 5</th><th>Thứ 6</th><th>Thứ 7</th><th>Chủ nhật</th></tr></thead>
+              <tbody id="savedTtBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
       <!-- ===== HỒ SƠ CÁ NHÂN ===== -->
       <section class="page" id="page-profile">
         <div class="page-head"><div>
@@ -1170,24 +1227,13 @@ table.tt td:first-child{border-left:0;text-align:center;vertical-align:middle;ba
     </div>
     <div class="field" style="margin-top:8px">
       <label for="planAliasInput">Tên gợi nhớ</label>
-      <input id="planAliasInput" type="text" value="Lịch ưu tiên học sáng – HK2" placeholder="Nhập tên gợi nhớ cho phương án...">
+      <input id="planAliasInput" type="text" maxlength="255" value="Lịch ưu tiên học sáng – HK2" placeholder="Nhập tên gợi nhớ cho phương án...">
     </div>
     <p class="save-tt-note">Bạn có thể xem, đổi tên hoặc xóa phương án này trong thư viện lịch cá nhân.</p>
     <div class="modal-actions">
       <button class="btn-cancel" id="cancelSaveTt" type="button">Hủy</button>
       <button class="btn-submit" id="confirmSaveTt" type="button">Lưu phương án</button>
     </div>
-  </section>
-</div>
-
-<div class="overlay" id="savedSchedulesOverlay">
-  <section class="modal cmp-modal" role="dialog" aria-modal="true" aria-labelledby="savedSchedulesTitle">
-    <div class="modal-head">
-      <div class="modal-brand">SMARTEDU</div>
-      <h2 class="modal-title" id="savedSchedulesTitle">Thời khóa biểu đã lưu</h2>
-      <button class="modal-close" id="closeSavedSchedules" type="button" aria-label="Đóng">&times;</button>
-    </div>
-    <div id="savedSchedulesList" class="saved-list"></div>
   </section>
 </div>
 
@@ -1740,6 +1786,7 @@ document.addEventListener("DOMContentLoaded", function () {
   function onPage(name){
     if(name==="ai") refreshAI();
     if(name==="practice") refreshPractice();
+    if(name==="saved-schedules") window.dispatchEvent(new Event("smartedu:show-saved-schedules"));
   }
   let pendingSrc=null;
   function openAIFor(m){ pendingSrc=m.id; showPage("ai"); setTab("aiTabs","ai-","new"); }

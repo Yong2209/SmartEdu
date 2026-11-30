@@ -10,6 +10,8 @@ import org.springframework.data.repository.query.Param;
 import com.smartedu.modules.academic_management.entity.Course;
 
 public interface CourseRepository extends JpaRepository<Course, Long> {
+    List<Course> findAllByOrderByCourseCodeAsc();
+
     Optional<Course> findByCourseCodeIgnoreCase(String courseCode);
 
     List<Course> findByIsActiveTrueOrderByCourseCodeAsc();

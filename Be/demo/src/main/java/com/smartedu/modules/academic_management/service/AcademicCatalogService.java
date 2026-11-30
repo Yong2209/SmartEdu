@@ -50,6 +50,17 @@ public class AcademicCatalogService {
     }
 
     @Transactional(readOnly = true)
+    public List<CourseDto> listAdminCourses(Long semesterId, String keyword) {
+        String query = keyword == null ? "" : keyword.trim().toLowerCase();
+        List<Course> courses = courseRepository.findAllByOrderByCourseCodeAsc().stream()
+                .filter(course -> query.isEmpty()
+                        || course.getCourseCode().toLowerCase().contains(query)
+                        || course.getCourseName().toLowerCase().contains(query))
+                .toList();
+        return enrichCourses(courses, semesterId);
+    }
+
+    @Transactional(readOnly = true)
     public List<CourseDto> getCoursesInSemester(Long semesterId, String keyword) {
         if (!semesterRepository.existsById(semesterId)) {
             throw new BusinessException("Không tìm thấy học kỳ.", HttpStatus.NOT_FOUND);

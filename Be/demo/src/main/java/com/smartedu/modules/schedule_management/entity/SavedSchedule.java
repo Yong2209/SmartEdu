@@ -36,9 +36,12 @@ public class SavedSchedule {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "schedule_option_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "schedule_option_id")
     private ScheduleOption scheduleOption;
+
+    @Column(name = "snapshot_json", columnDefinition = "nvarchar(max)")
+    private String snapshotJson;
 
     @Column(name = "display_name", nullable = false, length = 255)
     private String displayName;

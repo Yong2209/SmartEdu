@@ -17,6 +17,8 @@ document.addEventListener("DOMContentLoaded", () => {
   let scheduleRange = null;
   let activeScheduleSemesterId = null;
   let savedSchedules = [];
+  const savedOptionIds = new Set();
+  let activeSavedScheduleId = null;
   let selectedForCompare = new Set();
   let weekIndex = 0;
   let editingSection = null;
@@ -701,6 +703,13 @@ document.addEventListener("DOMContentLoaded", () => {
       setStatus("Cần đăng nhập", "Đăng nhập SmartEdu để tải danh mục học kỳ và dữ liệu tài khoản.", true);
       return;
     }
+    api("/api/schedules/saved").then(remote => {
+      savedSchedules = Array.isArray(remote) ? remote : [];
+      savedOptionIds.clear();
+      savedSchedules.filter(item => !item.manual && item.optionId != null)
+        .forEach(item => savedOptionIds.add(Number(item.optionId)));
+      renderOptions();
+    }).catch(() => {});
     try {
       const data = await api("/api/academic/semesters");
       semesters = Array.isArray(data) ? data : [];
@@ -1085,6 +1094,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <div class="opt-title"><b>${esc(option.optionName)}</b><small>${esc(option.totalCredits)} tín chỉ · ${daysCount} ngày học</small></div>
         <div class="opt-score"><b>${esc(option.totalScore)}</b><small>điểm</small></div></div>
         <div class="opt-tags">${checks}${warnings ? `<span>${warnings} cảnh báo</span>` : ""}</div>
+        <button class="opt-save-action" type="button" data-save-option="${esc(option.optionId)}" ${!option.manual && savedOptionIds.has(Number(option.optionId)) ? "disabled" : ""}>${!option.manual && savedOptionIds.has(Number(option.optionId)) ? "✓ Đã lưu vào thư viện" : "Lưu phương án này"}</button>
       </div>`;
     }).join("") : `<div class="empty-state">Chưa có phương án thời khóa biểu. Chọn học phần, lưu tiêu chí và tạo lịch.</div>`;
     const option = activeOption();
@@ -1173,125 +1183,169 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!document.querySelector(".overlay.open")) document.body.classList.remove("modal-open");
   }
 
+  function openSaveModal(option = activeOption()) {
+    if (!option) return toast("Hãy chọn một phương án thời khóa biểu trước.");
+    activeOptionId = option.optionId;
+    renderOptions();
+    const shift = document.querySelector("#shiftSeg button.active")?.textContent.trim() || "thời khóa biểu";
+    $("planAliasInput").value = `${option.manual ? option.optionName : `Lịch ${shift}`} · ${semester ? semester.semesterCode : "SmartEdu"}`;
+    openOverlay("saveTtOverlay");
+  }
+
   async function saveSchedule() {
     const option = activeOption();
     const displayName = $("planAliasInput").value.trim();
     if (!option || !displayName) return toast("Chọn phương án và nhập tên gợi nhớ.");
     try {
-      if (option.manual) {
-        const saved = JSON.parse(localStorage.getItem("smartedu_manual_schedule_saves") || "[]");
-        saved.unshift({ id: `manual-${Date.now()}`, manual: true, displayName, option, savedAt: new Date().toISOString() });
-        localStorage.setItem("smartedu_manual_schedule_saves", JSON.stringify(saved));
-        closeOverlay("saveTtOverlay");
-        toast("Đã lưu phương án nhập tay trên thiết bị này.");
-        return;
-      }
+      const request = option.manual
+        ? {
+            displayName,
+            snapshot: {
+              version: 1,
+              semesterName: semester ? semesterLabel(semester) : "Lịch nhập tay",
+              option,
+              weeklySchedule: manualWeeklySchedule(option)
+            }
+          }
+        : { optionId: option.optionId, displayName };
       await api("/api/schedules/saved", {
-        method: "POST", body: JSON.stringify({ optionId: option.optionId, displayName })
+        method: "POST", body: JSON.stringify(request)
       });
+      if (!option.manual) savedOptionIds.add(Number(option.optionId));
+      renderOptions();
       closeOverlay("saveTtOverlay");
       toast("Đã lưu phương án vào tài khoản của bạn.");
+      if (location.hash === "#saved-schedules") await refreshSavedSchedules();
     } catch (error) { toast(error.message); }
   }
 
   async function showSavedSchedules() {
-    $("savedSchedulesList").innerHTML = `<div class="empty-state">Đang tải...</div>`;
-    openOverlay("savedSchedulesOverlay");
+    const navButton = document.querySelector('#nav button[data-page="saved-schedules"]');
+    if (navButton) navButton.click();
+    else await refreshSavedSchedules();
+  }
+
+  async function refreshSavedSchedules() {
+    $("savedSchedulesList").innerHTML = `<div class="empty-state">Đang tải lịch đã lưu...</div>`;
+    $("savedSchedulesList").hidden = false;
+    $("savedScheduleDetail").hidden = true;
+    activeSavedScheduleId = null;
     try {
-      let remote = [];
-      if (localStorage.getItem("smartedu_access_token")) remote = await api("/api/schedules/saved");
-      const local = JSON.parse(localStorage.getItem("smartedu_manual_schedule_saves") || "[]");
-      savedSchedules = [...(Array.isArray(local) ? local : []), ...(Array.isArray(remote) ? remote : [])];
+      const remote = await api("/api/schedules/saved");
+      savedSchedules = Array.isArray(remote) ? remote : [];
+      savedOptionIds.clear();
+      savedSchedules.filter(item => !item.manual && item.optionId != null)
+        .forEach(item => savedOptionIds.add(Number(item.optionId)));
       renderSavedSchedules();
-    } catch (error) { $("savedSchedulesList").innerHTML = `<div class="empty-state">${esc(error.message)}</div>`; }
+      renderOptions();
+    } catch (error) {
+      $("savedSchedulesList").innerHTML = `<div class="empty-state">${esc(error.message)}</div>`;
+    }
   }
 
   function renderSavedSchedules() {
     $("savedSchedulesList").innerHTML = savedSchedules.length ? savedSchedules.map(saved => `
-      <div class="saved-row" data-saved-id="${esc(saved.id)}" data-saved-source="${saved.manual ? "manual" : "server"}" data-option-id="${esc(saved.optionId || saved.option?.optionId)}">
-        <div><b>${esc(saved.displayName)}</b><small>${esc(saved.manual ? saved.option?.optionName : saved.optionName)} · ${saved.savedAt ? new Date(saved.savedAt).toLocaleString("vi-VN") : ""}${saved.manual ? " · Lưu trên thiết bị" : ""}</small></div>
-        <div class="saved-actions"><button type="button" data-action="view">Xem lịch</button><button type="button" data-action="rename">Đổi tên</button><button type="button" data-action="delete">Xóa</button></div>
-      </div>`).join("") : `<div class="empty-state">Bạn chưa lưu phương án nào.</div>`;
+      <article class="saved-schedule-card" data-saved-id="${esc(saved.id)}">
+        <div class="saved-card-title">
+          <span class="saved-card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14h3M8 17h7"/></svg></span>
+          <div><h3>${esc(saved.displayName)}</h3><p>${esc(saved.semesterName || "Chưa có thông tin học kỳ")}</p></div>
+        </div>
+        <div class="saved-card-meta">
+          <span>Ngày lưu<b>${saved.savedAt ? new Date(saved.savedAt).toLocaleDateString("vi-VN") : "—"}</b></span>
+          <span>Số học phần<b>${esc(saved.courseCount ?? 0)}</b></span>
+          <span>Tổng tín chỉ<b>${esc(saved.totalCredits ?? 0)}</b></span>
+          <span>Nguồn<b>${saved.manual ? "Lịch nhập tay" : "Phương án đề xuất"}</b></span>
+        </div>
+        <div class="saved-card-actions">
+          <button type="button" data-action="view">Xem lịch tuần</button>
+          <button type="button" data-action="rename">Đổi tên</button>
+          <button type="button" data-action="delete">Xóa</button>
+        </div>
+      </article>`).join("") : `<div class="empty-state" style="grid-column:1/-1;padding:50px 20px"><b>Bạn chưa lưu thời khóa biểu nào</b><p style="margin-top:8px">Tạo một phương án mới để bắt đầu thư viện lịch cá nhân.</p></div>`;
   }
 
   async function handleSavedAction(event) {
     const button = event.target.closest("button[data-action]");
-    const row = event.target.closest(".saved-row");
+    const row = event.target.closest("[data-saved-id]");
     if (!button || !row) return;
     const saved = savedSchedules.find(item => String(item.id) === String(row.dataset.savedId));
     if (!saved) return;
     try {
-      if (saved.manual) {
-        if (button.dataset.action === "view") {
-          const option = saved.option;
-          if (!options.some(item => String(item.optionId) === String(option.optionId))) options.push(option);
-          activeOptionId = option.optionId;
-          weeklySchedule = manualWeeklySchedule(option);
-          closeOverlay("savedSchedulesOverlay");
-          setStep(3);
-          updateWeekLabel();
-        } else if (button.dataset.action === "rename") {
-          const name = window.prompt("Tên gợi nhớ mới:", saved.displayName);
-          if (!name || !name.trim()) return;
-          const local = JSON.parse(localStorage.getItem("smartedu_manual_schedule_saves") || "[]").map(item => String(item.id) === String(saved.id) ? { ...item, displayName: name.trim() } : item);
-          localStorage.setItem("smartedu_manual_schedule_saves", JSON.stringify(local));
-          savedSchedules = savedSchedules.map(item => String(item.id) === String(saved.id) ? { ...item, displayName: name.trim() } : item);
-          renderSavedSchedules();
-        } else if (button.dataset.action === "delete") {
-          if (!window.confirm(`Xóa phương án “${saved.displayName}”?`)) return;
-          const local = JSON.parse(localStorage.getItem("smartedu_manual_schedule_saves") || "[]").filter(item => String(item.id) !== String(saved.id));
-          localStorage.setItem("smartedu_manual_schedule_saves", JSON.stringify(local));
-          savedSchedules = savedSchedules.filter(item => String(item.id) !== String(saved.id));
-          renderSavedSchedules();
-        }
-        return;
-      }
       if (button.dataset.action === "view") {
-        const optionId = Number(saved.optionId);
-        let option = options.find(item => Number(item.optionId) === optionId);
-        if (!option) {
-          const [weekly, evaluation] = await Promise.all([
-            api(`/api/schedules/options/${optionId}/weekly`),
-            api(`/api/schedules/options/${optionId}/evaluation`)
-          ]);
-          const sectionsById = new Map();
-          (weekly.meetings || []).forEach(meeting => {
-            if (!sectionsById.has(meeting.sectionId)) sectionsById.set(meeting.sectionId, {
-              sectionId: meeting.sectionId, courseId: meeting.courseId, courseCode: meeting.courseCode,
-              courseName: meeting.courseName, credits: meeting.credits, sectionCode: meeting.sectionCode,
-              instructorName: meeting.instructorName, meetings: []
-            });
-            sectionsById.get(meeting.sectionId).meetings.push(meeting);
-          });
-          option = {
-            optionId, optionName: weekly.optionName, optionRank: weekly.optionRank,
-            totalCredits: weekly.totalCredits, totalScore: weekly.totalScore, feasible: true,
-            sections: [...sectionsById.values()], evaluations: evaluation.evaluations || [], warnings: evaluation.warnings || []
-          };
-          options.push(option);
-          weeklySchedule = weekly;
-        }
-        if (!option) throw new Error("Không tải được chi tiết phương án đã lưu.");
-        activeOptionId = optionId;
-        weekIndex = 0;
-        closeOverlay("savedSchedulesOverlay");
-        setStep(3);
-        await loadWeekly(optionId);
+        await openSavedScheduleDetail(saved);
       } else if (button.dataset.action === "rename") {
         const name = window.prompt("Tên gợi nhớ mới:", saved.displayName);
-        if (!name || !name.trim()) return;
+        if (name == null) return;
+        if (!name.trim()) return toast("Tên thời khóa biểu không được để trống.");
         const updated = await api(`/api/schedules/saved/${saved.id}`, { method: "PUT", body: JSON.stringify({ displayName: name.trim() }) });
         savedSchedules = savedSchedules.map(item => String(item.id) === String(saved.id) ? updated : item);
         renderSavedSchedules();
+        if (String(activeSavedScheduleId) === String(saved.id)) $("savedDetailTitle").textContent = updated.displayName;
         toast("Đã cập nhật tên phương án.");
       } else if (button.dataset.action === "delete") {
         if (!window.confirm(`Xóa phương án “${saved.displayName}”?`)) return;
         await api(`/api/schedules/saved/${saved.id}`, { method: "DELETE" });
         savedSchedules = savedSchedules.filter(item => String(item.id) !== String(saved.id));
+        if (saved.optionId != null) savedOptionIds.delete(Number(saved.optionId));
         renderSavedSchedules();
+        if (String(activeSavedScheduleId) === String(saved.id)) {
+          $("savedScheduleDetail").hidden = true;
+          $("savedSchedulesList").hidden = false;
+          activeSavedScheduleId = null;
+        }
+        renderOptions();
         toast("Đã xóa phương án đã lưu.");
       }
     } catch (error) { toast(error.message); }
+  }
+
+  async function openSavedScheduleDetail(saved) {
+    const detail = await api(`/api/schedules/saved/${saved.id}`);
+    const weekly = detail.manual ? detail.snapshot.weeklySchedule : detail.weeklySchedule;
+    if (!weekly || !Array.isArray(weekly.meetings)) throw new Error("Không tải được lịch tuần của phương án đã lưu.");
+    activeSavedScheduleId = saved.id;
+    $("savedDetailTitle").textContent = detail.displayName;
+    $("savedDetailMeta").textContent = `${detail.semesterName || "Lịch nhập tay"} · ${detail.courseCount} học phần · ${detail.totalCredits} tín chỉ · Lưu ngày ${detail.savedAt ? new Date(detail.savedAt).toLocaleDateString("vi-VN") : "—"}`;
+    $("savedWeekLabel").textContent = weekly.semesterStartDate && weekly.semesterEndDate
+      ? `${weekly.semesterStartDate} – ${weekly.semesterEndDate} · Lịch lặp hàng tuần`
+      : "Lịch lặp theo tuần";
+    renderSavedWeek(weekly.meetings);
+    $("savedSchedulesList").hidden = true;
+    $("savedScheduleDetail").hidden = false;
+    $("savedScheduleDetail").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function renderSavedWeek(meetings) {
+    const byDay = new Map();
+    meetings.forEach(meeting => {
+      const day = Number(meeting.weekday);
+      if (!byDay.has(day)) byDay.set(day, []);
+      byDay.get(day).push(meeting);
+    });
+    const occupied = new Set();
+    const rows = [];
+    for (let period = 1; period <= 12; period++) {
+      const rowMeetings = meetings.filter(meeting => Number(meeting.startPeriod) === period);
+      const startTime = rowMeetings.find(meeting => meeting.startTime)?.startTime;
+      let row = `<tr><td><div class="slot-t">${startTime ? esc(String(startTime).slice(0, 5)) : `Tiết ${period}`}</div><div class="slot-p">Tiết ${period}</div></td>`;
+      for (let day = 1; day <= 7; day++) {
+        const key = `${day}-${period}`;
+        if (occupied.has(key)) continue;
+        const meeting = (byDay.get(day) || []).find(item => Number(item.startPeriod) === period);
+        if (!meeting) { row += "<td></td>"; continue; }
+        const span = Math.max(1, Math.min(12 - period + 1, Number(meeting.endPeriod) - period + 1));
+        for (let covered = period + 1; covered < period + span; covered++) occupied.add(`${day}-${covered}`);
+        const courseName = esc(meeting.courseName || meeting.courseCode || "Học phần");
+        const timeText = [meeting.startTime, meeting.endTime].filter(Boolean).map(time => String(time).slice(0, 5)).join("–");
+        row += `<td rowspan="${span}"><div class="ev-card ${colorFor(meeting.courseId)}"><div class="ev-top"><b title="${courseName}">${courseName}</b></div>
+          <small>${esc(meeting.courseCode || "")} · ${esc(meeting.sectionCode || "")}${meeting.className ? ` · ${esc(meeting.className)}` : ""}</small>
+          <small>${esc(meeting.roomName || "Chưa xếp phòng")}${meeting.campusName ? ` · ${esc(meeting.campusName)}` : ""}</small>
+          <small>${timeText || `Tiết ${meeting.startPeriod}–${meeting.endPeriod}`} · ${esc(meeting.instructorName || "Chưa phân công")}</small></div></td>`;
+      }
+      row += "</tr>";
+      rows.push(row);
+    }
+    $("savedTtBody").innerHTML = rows.join("");
   }
 
   function openCompare() {
@@ -1525,6 +1579,13 @@ document.addEventListener("DOMContentLoaded", () => {
     if (target < 3) setStep(target);
   }));
   $("optList").addEventListener("click", event => {
+    const saveButton = event.target.closest("button[data-save-option]");
+    if (saveButton) {
+      event.stopPropagation();
+      const option = options.find(item => String(item.optionId) === String(saveButton.dataset.saveOption));
+      if (option && !saveButton.disabled) openSaveModal(option);
+      return;
+    }
     const card = event.target.closest(".opt-card");
     if (!card) return;
     activeOptionId = Number(card.dataset.oid);
@@ -1539,16 +1600,17 @@ document.addEventListener("DOMContentLoaded", () => {
   $("btnDetailEval").addEventListener("click", openEvaluation);
   $("btnExportPdf").addEventListener("click", () => downloadExport("PDF").catch(error => toast(error.message)));
   $("btnExportPng").addEventListener("click", () => downloadExport("PNG").catch(error => toast(error.message)));
-  $("btnSavePlan").addEventListener("click", () => {
-    const shift = document.querySelector("#shiftSeg button.active")?.textContent.trim() || "thời khóa biểu";
-    $("planAliasInput").value = `Lịch ${shift} · ${semester ? semester.semesterCode : "SmartEdu"}`;
-    openOverlay("saveTtOverlay");
-  });
+  $("btnSavePlan").addEventListener("click", () => openSaveModal());
   $("confirmSaveTt").addEventListener("click", saveSchedule);
   $("closeSaveTt").addEventListener("click", () => closeOverlay("saveTtOverlay"));
   $("cancelSaveTt").addEventListener("click", () => closeOverlay("saveTtOverlay"));
   $("btnSavedSchedules").addEventListener("click", showSavedSchedules);
-  $("closeSavedSchedules").addEventListener("click", () => closeOverlay("savedSchedulesOverlay"));
+  $("refreshSavedSchedules").addEventListener("click", refreshSavedSchedules);
+  $("backToSavedSchedules").addEventListener("click", () => {
+    $("savedScheduleDetail").hidden = true;
+    $("savedSchedulesList").hidden = false;
+    activeSavedScheduleId = null;
+  });
   $("savedSchedulesList").addEventListener("click", handleSavedAction);
   $("openCompare").addEventListener("click", openCompare);
   $("closeCompare").addEventListener("click", () => closeOverlay("compareOverlay"));
@@ -1588,8 +1650,10 @@ document.addEventListener("DOMContentLoaded", () => {
   $("cancelEditSection").addEventListener("click", () => closeOverlay("editSectionOverlay"));
   $("confirmEditSection").addEventListener("click", applySectionEdit);
   $("closeEval").addEventListener("click", () => closeOverlay("evalOverlay"));
-  ["saveTtOverlay", "compareOverlay", "savedSchedulesOverlay", "editSectionOverlay", "evalOverlay", "manualCourseOverlay"].forEach(id => {
+  ["saveTtOverlay", "compareOverlay", "editSectionOverlay", "evalOverlay", "manualCourseOverlay"].forEach(id => {
     $(id).addEventListener("mousedown", event => { if (event.target === $(id)) closeOverlay(id); });
   });
+  window.addEventListener("smartedu:show-saved-schedules", refreshSavedSchedules);
+  if (location.hash === "#saved-schedules") refreshSavedSchedules();
   initializeSchedule();
 });

@@ -3,7 +3,9 @@ package com.smartedu.modules.user_management.controller;
 import java.util.List;
 
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -29,6 +31,26 @@ public class AdminUserController {
             @RequestParam(required = false) String keyword
     ) {
         return ApiResponse.success(adminUserService.getUsers(keyword));
+    }
+
+    @GetMapping("/roles")
+    public ApiResponse<List<AdminUserDtos.RoleResponse>> getRoles() {
+        return ApiResponse.success(adminUserService.getRoles());
+    }
+
+    @PostMapping
+    public ApiResponse<AdminUserDtos.UserResponse> create(
+            @Valid @RequestBody AdminUserDtos.CreateRequest request
+    ) {
+        return ApiResponse.success(adminUserService.create(request), "Đã tạo tài khoản và gửi mã xác thực email.");
+    }
+
+    @PutMapping("/{id}")
+    public ApiResponse<AdminUserDtos.UserResponse> update(
+            @PathVariable Long id,
+            @Valid @RequestBody AdminUserDtos.UpdateRequest request
+    ) {
+        return ApiResponse.success(adminUserService.update(id, request));
     }
 
     @PatchMapping("/{id}/role")

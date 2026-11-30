@@ -25,6 +25,12 @@ credentials or JWT secrets.
 
 The application reads environment variables through `application.properties`.
 
+For an existing SmartEdu database, run
+`Database/SmartEdu_SAVED_SCHEDULES_MIGRATION.sql` once before deploying the
+backend changes. It extends the existing `saved_schedules` table so both
+generated options and manually entered personal schedules persist in the
+signed-in user's library.
+
 ## Run
 
 ```powershell
@@ -49,10 +55,16 @@ cd Fe
 py -m http.server 5500
 ```
 
-Open `http://localhost:5500/super_index.html`. The registration form calls
+Open `http://127.0.0.1:5500/super_index.html`. The registration form calls
 `http://localhost:8080/api/auth/register` and then
 `http://localhost:8080/api/auth/verify-email`. To use another backend URL,
 define `window.SMARTEDU_API_BASE_URL` before the page script loads.
+
+The admin page requires an authenticated account whose database role is
+`ADMIN`. It reads account, role, semester, course, section, prerequisite, and
+activity-log data from the protected `/api/admin/...` endpoints. Admin updates
+to accounts and academic data are written to the existing SQL Server tables;
+successful admin mutations are recorded in `dbo.activity_logs`.
 
 Authentication also exposes `POST /api/auth/login` and
 `POST /api/auth/logout`. The login response contains a bearer token; send it

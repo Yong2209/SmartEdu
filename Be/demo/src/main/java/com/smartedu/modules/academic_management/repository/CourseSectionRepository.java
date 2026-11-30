@@ -12,4 +12,5 @@ public interface CourseSectionRepository extends JpaRepository<CourseSection, Lo
     List<CourseSection> findBySemesterIdAndCourseIdOrderBySectionCodeAsc(Long semesterId, Long courseId);
     Optional<CourseSection> findBySemesterIdAndSectionCodeIgnoreCase(Long semesterId, String sectionCode);
     boolean existsBySemesterIdAndCourseId(Long semesterId, Long courseId);
+    boolean existsBySemesterIdAndSectionCodeIgnoreCase(Long semesterId, String sectionCode);
 }

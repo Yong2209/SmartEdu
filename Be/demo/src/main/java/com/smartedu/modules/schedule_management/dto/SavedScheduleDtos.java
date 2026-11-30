@@ -1,7 +1,11 @@
 package com.smartedu.modules.schedule_management.dto;
 
+import java.math.BigDecimal;
+
+import com.fasterxml.jackson.databind.JsonNode;
+
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 public final class SavedScheduleDtos {
 
@@ -9,13 +13,14 @@ public final class SavedScheduleDtos {
     }
 
     public record SaveRequest(
-            @NotNull Long optionId,
-            @NotBlank String displayName
+            Long optionId,
+            @NotBlank @Size(max = 255) String displayName,
+            JsonNode snapshot
     ) {
     }
 
     public record RenameRequest(
-            @NotBlank String displayName
+            @NotBlank @Size(max = 255) String displayName
     ) {
     }
 
@@ -24,7 +29,26 @@ public final class SavedScheduleDtos {
             Long optionId,
             String optionName,
             String displayName,
-            String savedAt
+            String savedAt,
+            String semesterName,
+            Integer courseCount,
+            BigDecimal totalCredits,
+            boolean manual
+    ) {
+    }
+
+    public record SavedScheduleDetail(
+            Long id,
+            Long optionId,
+            String optionName,
+            String displayName,
+            String savedAt,
+            String semesterName,
+            Integer courseCount,
+            BigDecimal totalCredits,
+            boolean manual,
+            WeeklyScheduleDtos.WeeklyScheduleResponse weeklySchedule,
+            JsonNode snapshot
     ) {
     }
 }

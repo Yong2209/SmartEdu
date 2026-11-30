@@ -714,12 +714,12 @@ table.data-table tbody tr:hover{background:#fcfcff}
     <div class="sidebar-bottom">
       <div class="semester-card">
         <div class="sem-label">Học kỳ hiện tại</div>
-        <div class="sem-title" id="sidebarSemTitle">HK II · 2025–2026</div>
-        <div class="sem-week">Tuần 8 / 18</div>
+        <div class="sem-title" id="sidebarSemTitle">Đang tải học kỳ...</div>
+        <div class="sem-week">Dữ liệu từ máy chủ</div>
         <div class="sem-progress"><div class="sem-progress-bar"></div></div>
       </div>
 
-      <button class="help-nav-btn" id="helpSettingsNavBtn" type="button" onclick="switchPage('settings')">
+      <button class="help-nav-btn" id="helpSettingsNavBtn" type="button">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
         <span>Trợ giúp &amp; cài đặt</span>
       </button>
@@ -738,9 +738,8 @@ table.data-table tbody tr:hover{background:#fcfcff}
       </div>
 
       <div class="topbar-right">
-        <button class="icon-btn" aria-label="Thông báo" onclick="showToast('Bạn có 7 cảnh báo hệ thống chưa xử lý')">
+        <button class="icon-btn" aria-label="Mở nhật ký hoạt động" onclick="switchPage('logs')">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>
-          <span class="dot"></span>
         </button>
 
         <div class="user-menu" id="userMenu">
@@ -777,19 +776,19 @@ table.data-table tbody tr:hover{background:#fcfcff}
         <div class="kpi-grid">
           <div class="kpi-card">
             <div class="kpi-ic ic-blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
-            <div><div class="kpi-val">2.486</div><div class="kpi-label">Tài khoản hoạt động</div><div class="kpi-sub">+124 tháng này</div></div>
+            <div><div class="kpi-val" id="overviewActiveUsers">—</div><div class="kpi-label">Tài khoản hoạt động</div><div class="kpi-sub">Từ cơ sở dữ liệu</div></div>
           </div>
           <div class="kpi-card">
             <div class="kpi-ic ic-purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m2 9 10-5 10 5-10 5-10-5Z"/><path d="M6 11v5c3 3 9 3 12 0v-5"/></svg></div>
-            <div><div class="kpi-val">186</div><div class="kpi-label">Học phần</div><div class="kpi-sub">412 lớp học phần</div></div>
+            <div><div class="kpi-val" id="overviewCourseCount">—</div><div class="kpi-label">Học phần</div><div class="kpi-sub" id="overviewSectionCount">— lớp học phần</div></div>
           </div>
           <div class="kpi-card">
             <div class="kpi-ic ic-green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="m19 16 .9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16Z"/></svg></div>
-            <div><div class="kpi-val">12.8K</div><div class="kpi-label">Lượt gọi AI</div><div class="kpi-sub">99,2% thành công</div></div>
+            <div><div class="kpi-val" id="overviewActivityCount">—</div><div class="kpi-label">Hoạt động đã ghi</div><div class="kpi-sub">Nhật ký quản trị</div></div>
           </div>
           <div class="kpi-card">
             <div class="kpi-ic ic-amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></div>
-            <div><div class="kpi-val">99.8%</div><div class="kpi-label">Tình trạng hệ thống</div><div class="kpi-sub">Tất cả dịch vụ ổn định</div></div>
+            <div><div class="kpi-val" id="overviewPendingUsers">—</div><div class="kpi-label">Tài khoản chờ xác thực</div><div class="kpi-sub">Từ cơ sở dữ liệu</div></div>
           </div>
         </div>
 
@@ -798,7 +797,7 @@ table.data-table tbody tr:hover{background:#fcfcff}
             <div class="panel-head">
               <div class="panel-title-group">
                 <h3>Hoạt động hệ thống</h3>
-                <span id="chartSubLabel">Lượt truy cập và yêu cầu AI trong 7 ngày</span>
+                <span id="chartSubLabel">Hoạt động quản trị trong 7 ngày</span>
               </div>
               <select class="select-sm" id="chartRange">
                 <option value="7d" selected>7 ngày qua</option>
@@ -809,12 +808,12 @@ table.data-table tbody tr:hover{background:#fcfcff}
           </div>
 
           <div class="panel">
-            <div class="panel-head"><div class="panel-title-group"><h3>Sức khỏe dịch vụ</h3><span>Cập nhật lúc 10:42</span></div></div>
+          <div class="panel-head"><div class="panel-title-group"><h3>Kết nối hệ thống</h3><span id="overviewHealthUpdated">Chưa tải</span></div></div>
             <div class="health-list">
-              <div class="health-item"><div class="health-left"><span class="status-dot dot-ok"></span><div><div class="health-name">Dịch vụ AI</div><div class="health-desc">Ổn định</div></div></div><div class="health-val">99,2%</div></div>
-              <div class="health-item"><div class="health-left"><span class="status-dot dot-ok"></span><div><div class="health-name">Gửi email OTP</div><div class="health-desc">Ổn định</div></div></div><div class="health-val">98,7%</div></div>
-              <div class="health-item"><div class="health-left"><span class="status-dot dot-warn"></span><div><div class="health-name">Xử lý học liệu</div><div class="health-desc">Cần theo dõi</div></div></div><div class="health-val">97,4%</div></div>
-              <div class="health-item"><div class="health-left"><span class="status-dot dot-ok"></span><div><div class="health-name">Cơ sở dữ liệu</div><div class="health-desc">Ổn định</div></div></div><div class="health-val">99,9%</div></div>
+              <div class="health-item"><div class="health-left"><span class="status-dot dot-warn" id="backendHealthDot"></span><div><div class="health-name">Backend API</div><div class="health-desc" id="backendHealthText">Chưa kiểm tra</div></div></div><div class="health-val" id="backendHealthValue">—</div></div>
+              <div class="health-item"><div class="health-left"><span class="status-dot dot-warn" id="databaseHealthDot"></span><div><div class="health-name">Cơ sở dữ liệu</div><div class="health-desc" id="databaseHealthText">Chưa kiểm tra</div></div></div><div class="health-val" id="databaseHealthValue">—</div></div>
+              <div class="health-item"><div class="health-left"><span class="status-dot dot-warn"></span><div><div class="health-name">Nhật ký AI gần đây</div><div class="health-desc">Các bản ghi mới nhất</div></div></div><div class="health-val" id="aiLogCount">—</div></div>
+              <div class="health-item"><div class="health-left"><span class="status-dot dot-warn"></span><div><div class="health-name">Email OTP</div><div class="health-desc">Thông tin trạng thái chưa có API</div></div></div><div class="health-val">—</div></div>
             </div>
           </div>
         </div>
@@ -825,12 +824,7 @@ table.data-table tbody tr:hover{background:#fcfcff}
               <div class="panel-title-group"><h3>Hoạt động gần đây</h3><span>Những thay đổi đáng chú ý trên hệ thống</span></div>
               <button class="panel-link" type="button" onclick="switchPage('logs')">Xem nhật ký</button>
             </div>
-            <div class="activity-list">
-              <div class="activity-item"><div class="act-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div><div class="act-text">Tài khoản SV102511 vừa được kích hoạt</div><div class="act-time">2 phút trước</div></div>
-              <div class="activity-item"><div class="act-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 14v6h14v-6"/></svg></div><div class="act-text">Đã import 128 lớp học phần HK II</div><div class="act-time">18 phút trước</div></div>
-              <div class="activity-item"><div class="act-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="m19 16 .9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16Z"/></svg></div><div class="act-text">Một yêu cầu AI vượt thời gian phản hồi</div><div class="act-time">42 phút trước</div></div>
-              <div class="activity-item"><div class="act-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m2 9 10-5 10 5-10 5-10-5Z"/><path d="M6 11v5c3 3 9 3 12 0v-5"/></svg></div><div class="act-text">Học phần CS 447 đã được cập nhật</div><div class="act-time">1 giờ trước</div></div>
-            </div>
+            <div class="activity-list" id="overviewRecentActivity"><div class="activity-item"><div class="act-text">Đang tải nhật ký hoạt động...</div></div></div>
           </div>
 
           <div class="panel">
@@ -838,17 +832,17 @@ table.data-table tbody tr:hover{background:#fcfcff}
             <div class="quick-list">
               <button class="quick-item" type="button" onclick="switchPage('accounts')">
                 <div class="quick-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
-                <div class="quick-info"><strong>Quản lý tài khoản</strong><small>2.486 người dùng</small></div>
+                <div class="quick-info"><strong>Quản lý tài khoản</strong><small id="quickAccountCount">Đang tải...</small></div>
                 <svg class="quick-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
               </button>
               <button class="quick-item" type="button" onclick="switchPage('courses')">
                 <div class="quick-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m2 9 10-5 10 5-10 5-10-5Z"/><path d="M6 11v5c3 3 9 3 12 0v-5"/></svg></div>
-                <div class="quick-info"><strong>Nhập lớp học phần</strong><small>HK II · 2025–2026</small></div>
+                <div class="quick-info"><strong>Học phần &amp; lớp học phần</strong><small id="quickSemesterLabel">Đang tải học kỳ...</small></div>
                 <svg class="quick-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
               </button>
               <button class="quick-item" type="button" onclick="switchPage('logs')">
                 <div class="quick-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></div>
-                <div class="quick-info"><strong>Kiểm tra nhật ký</strong><small>7 cảnh báo mới</small></div>
+                <div class="quick-info"><strong>Kiểm tra nhật ký</strong><small id="quickActivityCount">Đang tải nhật ký...</small></div>
                 <svg class="quick-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
               </button>
             </div>
@@ -878,15 +872,12 @@ table.data-table tbody tr:hover{background:#fcfcff}
           <div class="spacer"></div>
           <select class="select-sm" id="accRoleFilter">
             <option value="all">Tất cả vai trò</option>
-            <option value="Sinh viên">Sinh viên</option>
-            <option value="Giảng viên">Giảng viên</option>
-            <option value="Admin">Admin</option>
           </select>
           <select class="select-sm" id="accStatusFilter">
             <option value="all">Tất cả trạng thái</option>
-            <option value="active">Hoạt động</option>
-            <option value="locked">Đã khóa</option>
-            <option value="pending">Chờ xác thực</option>
+            <option value="ACTIVE">Hoạt động</option>
+            <option value="LOCKED">Đã khóa</option>
+            <option value="PENDING">Chờ xác thực</option>
           </select>
         </div>
 
@@ -907,14 +898,8 @@ table.data-table tbody tr:hover{background:#fcfcff}
             </table>
           </div>
           <div class="table-footer">
-            <div id="tableSummary">Hiển thị 1–5 trong 2.486 tài khoản</div>
-            <div class="pagination" id="pagination">
-              <button class="page-btn" type="button" onclick="changePage(-1)">&lt;</button>
-              <button class="page-btn active" type="button" onclick="setPage(1)">1</button>
-              <button class="page-btn" type="button" onclick="setPage(2)">2</button>
-              <button class="page-btn" type="button" onclick="setPage(3)">3</button>
-              <button class="page-btn" type="button" onclick="changePage(1)">&gt;</button>
-            </div>
+            <div id="tableSummary">Đang tải tài khoản...</div>
+            <div class="pagination" id="pagination" style="display:none"></div>
           </div>
         </div>
       </section>
@@ -925,7 +910,7 @@ table.data-table tbody tr:hover{background:#fcfcff}
           <div>
             <div class="eyebrow">DỮ LIỆU ĐÀO TẠO</div>
             <h1 class="page-title">Học phần &amp; lớp học phần</h1>
-            <p class="page-sub">Duy trì danh mục và dữ liệu lớp mở theo học kỳ.</p>
+            <p class="page-sub">Danh mục học phần và lớp học phần được đọc, cập nhật trực tiếp từ cơ sở dữ liệu.</p>
           </div>
           <button class="btn-primary" type="button" id="openExcelModalBtn">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 14v6h14v-6"/></svg>
@@ -935,18 +920,17 @@ table.data-table tbody tr:hover{background:#fcfcff}
 
         <div class="sub-tabs" id="courseSubTabs">
           <button class="sub-tab-btn active" type="button" data-subtab="catalog">
-            Danh mục học phần <span class="tab-badge" id="badgeCatalogCount">186</span>
+            Danh mục học phần <span class="tab-badge" id="badgeCatalogCount">—</span>
           </button>
           <button class="sub-tab-btn" type="button" data-subtab="classes">
-            Lớp học phần <span class="tab-badge" id="badgeClassCount">412</span>
+            Lớp học phần <span class="tab-badge" id="badgeClassCount">—</span>
           </button>
         </div>
 
         <div class="filter-bar">
           <span class="filter-label">Học kỳ</span>
           <select class="select-sm" id="courseSemesterFilter">
-            <option value="HK II · 2025–2026" selected>HK II · 2025–2026</option>
-            <option value="HK I · 2025–2026">HK I · 2025–2026</option>
+            <option value="">Tất cả học kỳ</option>
           </select>
 
           <div class="search-input-wrap">
@@ -970,7 +954,6 @@ table.data-table tbody tr:hover{background:#fcfcff}
                   <th>MÃ HP</th>
                   <th>TÊN HỌC PHẦN</th>
                   <th>TÍN CHỈ</th>
-                  <th>KHOA</th>
                   <th>SỐ LỚP</th>
                   <th>TRẠNG THÁI</th>
                   <th></th>
@@ -1019,7 +1002,7 @@ table.data-table tbody tr:hover{background:#fcfcff}
           <div class="panel">
             <div class="prereq-left-head">
               <div class="prereq-left-title">Danh sách điều kiện</div>
-              <div class="prereq-left-sub" id="prereqTotalText">42 quan hệ đang hoạt động</div>
+              <div class="prereq-left-sub" id="prereqTotalText">Đang tải...</div>
               <div class="prereq-search">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
                 <input type="text" id="prereqSearchInput" placeholder="Tìm học phần...">
@@ -1031,16 +1014,16 @@ table.data-table tbody tr:hover{background:#fcfcff}
           <div class="panel" id="prereqTreePanel">
             <div class="panel-head">
               <div class="panel-title-group">
-                <h3 id="treePanelTitle">Cây điều kiện · Mạng máy tính</h3>
-                <span>Cấu trúc không có vòng lặp</span>
+                <h3 id="treePanelTitle">Điều kiện tiên quyết</h3>
+                <span>Quan hệ học phần từ cơ sở dữ liệu</span>
               </div>
-              <span class="valid-badge">Hợp lệ</span>
+              <span class="valid-badge">CSDL</span>
             </div>
 
             <div class="tree-canvas" id="treeCanvas"></div>
 
             <div class="tree-footer">
-              <button class="btn-outline" type="button" id="editTreeBtn">
+            <button class="btn-outline" type="button" id="editTreeBtn" style="display:none">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                 Chỉnh sửa cây
               </button>
@@ -1054,12 +1037,12 @@ table.data-table tbody tr:hover{background:#fcfcff}
       </section>
 
       <!-- ===== 5. TRANG NHẬT KÝ HỆ THỐNG (MỚI - ẢNH BẠN VỪA GỬI) ===== -->
-      <section class="page active" id="page-logs">
+      <section class="page" id="page-logs">
         <div class="page-head">
           <div>
             <div class="eyebrow">GIÁM SÁT VẬN HÀNH</div>
             <h1 class="page-title">Nhật ký hệ thống</h1>
-            <p class="page-sub">Theo dõi hiệu suất dịch vụ, lỗi xử lý và chi phí AI.</p>
+            <p class="page-sub">Theo dõi các thao tác quản trị và hoạt động đã ghi trong cơ sở dữ liệu.</p>
           </div>
           <button class="btn-outline" type="button" id="exportLogsExcelBtn" style="height:44px;padding:0 18px;border-radius:12px">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M7 11l5 5 5-5"/><path d="M5 18v2h14v-2"/></svg>
@@ -1067,15 +1050,15 @@ table.data-table tbody tr:hover{background:#fcfcff}
           </button>
         </div>
 
-        <!-- 4 Thẻ chỉ số giám sát -->
+        <!-- Chỉ số sẽ lấy từ các bản ghi nhật ký trong cơ sở dữ liệu -->
         <div class="kpi-grid">
           <div class="kpi-card">
             <div class="kpi-ic ic-purple">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="m19 16 .9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16Z"/></svg>
             </div>
             <div>
-              <div class="kpi-val">99,2%</div>
-              <div class="kpi-sub" style="margin-top:4px;font-size:12px">AI thành công</div>
+              <div class="kpi-val" id="logKpiTotal">—</div>
+              <div class="kpi-sub" style="margin-top:4px;font-size:12px">Bản ghi hoạt động</div>
             </div>
           </div>
 
@@ -1084,8 +1067,8 @@ table.data-table tbody tr:hover{background:#fcfcff}
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
             </div>
             <div>
-              <div class="kpi-val">98,7%</div>
-              <div class="kpi-sub" style="margin-top:4px;font-size:12px">Email đã gửi</div>
+              <div class="kpi-val" id="logKpiToday">—</div>
+              <div class="kpi-sub" style="margin-top:4px;font-size:12px">Hoạt động hôm nay</div>
             </div>
           </div>
 
@@ -1094,8 +1077,8 @@ table.data-table tbody tr:hover{background:#fcfcff}
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>
             </div>
             <div>
-              <div class="kpi-val">97,4%</div>
-              <div class="kpi-sub" style="margin-top:4px;font-size:12px">Tệp đã xử lý</div>
+              <div class="kpi-val" id="logKpiUsers">—</div>
+              <div class="kpi-sub" style="margin-top:4px;font-size:12px">Tài khoản được ghi nhận</div>
             </div>
           </div>
 
@@ -1104,32 +1087,25 @@ table.data-table tbody tr:hover{background:#fcfcff}
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
             </div>
             <div>
-              <div class="kpi-val">1.892 ms</div>
-              <div class="kpi-sub" style="margin-top:4px;font-size:12px">Phản hồi AI TB</div>
+              <div class="kpi-val" id="logKpiActions">—</div>
+              <div class="kpi-sub" style="margin-top:4px;font-size:12px">Loại thao tác</div>
             </div>
           </div>
         </div>
 
-        <!-- 3 Sub-tabs: AI API | Email OTP | Xử lý tệp -->
+        <!-- Nhật ký hoạt động và nhật ký AI đã lưu -->
         <div class="sub-tabs" id="logSubTabs">
-          <button class="sub-tab-btn active" type="button" data-logtab="ai">AI API</button>
-          <button class="sub-tab-btn" type="button" data-logtab="otp">Email OTP</button>
-          <button class="sub-tab-btn" type="button" data-logtab="file">Xử lý tệp</button>
+          <button class="sub-tab-btn active" type="button" data-logtab="activities">Hoạt động</button>
+          <button class="sub-tab-btn" type="button" data-logtab="ai">AI API</button>
         </div>
 
         <!-- Thanh lọc ngày & trạng thái -->
         <div class="filter-bar">
           <span class="filter-label">Từ ngày</span>
-          <input type="date" class="date-input-sm" id="logFromDate" value="2026-03-10">
+          <input type="date" class="date-input-sm" id="logFromDate">
 
           <span class="filter-label">Đến ngày</span>
-          <input type="date" class="date-input-sm" id="logToDate" value="2026-03-16">
-
-          <select class="select-sm" id="logStatusFilter">
-            <option value="all">Tất cả trạng thái</option>
-            <option value="success">Thành công</option>
-            <option value="timeout">Timeout / Lỗi</option>
-          </select>
+          <input type="date" class="date-input-sm" id="logToDate">
 
           <button class="btn-outline" type="button" id="applyLogFilterBtn">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
@@ -1331,12 +1307,16 @@ table.data-table tbody tr:hover{background:#fcfcff}
     </div>
     <form id="accountForm" novalidate>
       <div class="form-group"><label for="inpName">Họ và tên</label><input type="text" id="inpName" placeholder="Nhập họ tên" required></div>
-      <div class="form-group"><label for="inpEmail">Email</label><input type="email" id="inpEmail" placeholder="email@dtu.edu.vn" required></div>
       <div class="form-row-2">
-        <div class="form-group"><label for="inpCode">Mã định danh</label><input type="text" id="inpCode" placeholder="SV/GV/AD..." required></div>
-        <div class="form-group"><label for="inpRole">Vai trò</label><select id="inpRole"><option value="Sinh viên">Sinh viên</option><option value="Giảng viên">Giảng viên</option><option value="Admin">Admin</option></select></div>
+        <div class="form-group"><label for="inpEmail">Email</label><input type="email" id="inpEmail" placeholder="email@dtu.edu.vn" required></div>
+        <div class="form-group"><label for="inpUsername">Tên đăng nhập</label><input type="text" id="inpUsername" placeholder="Mặc định dùng email" required></div>
       </div>
-      <div class="form-err" id="formErr">Vui lòng nhập đầy đủ họ tên, email và mã định danh.</div>
+      <div class="form-row-2">
+        <div class="form-group"><label for="inpCode">Mã định danh (nếu có)</label><input type="text" id="inpCode" placeholder="Mã sinh viên / nhân sự"></div>
+        <div class="form-group"><label for="inpRole">Vai trò</label><select id="inpRole" required></select></div>
+      </div>
+      <div class="form-group" id="passwordFieldGroup"><label for="inpPassword">Mật khẩu tạm (ít nhất 8 ký tự)</label><input type="password" id="inpPassword" minlength="8" autocomplete="new-password"></div>
+      <div class="form-err" id="formErr">Vui lòng nhập dữ liệu hợp lệ. Tài khoản mới sẽ ở trạng thái chờ xác thực email.</div>
       <div class="modal-actions">
         <button class="btn-cancel" type="button" onclick="closeModal('accountModal')">Hủy</button>
         <button class="btn-submit" type="submit" id="submitModalBtn">Tạo tài khoản</button>
@@ -1350,19 +1330,15 @@ table.data-table tbody tr:hover{background:#fcfcff}
   <div class="modal" role="dialog" aria-modal="true">
     <div class="modal-head">
       <div class="modal-eyebrow">SMARTEDU</div>
-      <h2 class="modal-title">Nhập dữ liệu học phần từ Excel</h2>
+      <h2 class="modal-title">Nhập danh mục học phần từ Excel</h2>
       <button class="modal-close" type="button" onclick="closeModal('excelModal')">&times;</button>
     </div>
     <form id="excelImportForm">
-      <div class="form-group">
-        <label for="excelSemester">Học kỳ tác nghiệp</label>
-        <select id="excelSemester"><option value="HK II · 2025–2026" selected>HK II · 2025–2026</option><option value="HK I · 2025–2026">HK I · 2025–2026</option></select>
-      </div>
-      <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" hidden>
+      <input type="file" id="excelFileInput" accept=".xlsx,.xls" hidden>
       <div class="excel-dropzone" id="excelDropzone">
         <div class="dz-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 14v6h14v-6"/></svg></div>
         <strong>Chọn tệp Excel từ Phòng Đào tạo</strong>
-        <small>Cột bắt buộc: Mã lớp, Thứ, Tiết, Phòng, Giảng viên, Sĩ số</small>
+        <small>Các cột: Mã học phần, Tên học phần, Tín chỉ, Mô tả</small>
       </div>
       <div class="excel-picked" id="excelPickedInfo"><span id="excelFileName">Danh_sach_lop_HK2.xlsx</span><button type="button" id="clearExcelFile" title="Xóa tệp">&times;</button></div>
       <div class="modal-actions"><button class="btn-cancel" type="button" onclick="closeModal('excelModal')">Hủy</button><button class="btn-submit" type="submit">Kiểm tra và nhập</button></div>
@@ -1382,25 +1358,33 @@ table.data-table tbody tr:hover{background:#fcfcff}
       <div id="catalogFields">
         <div class="form-row-2">
           <div class="form-group"><label for="mCourseCode">Mã học phần</label><input type="text" id="mCourseCode" placeholder="VD: CS 447"></div>
-          <div class="form-group"><label for="mCourseCredits">Số tín chỉ</label><input type="number" id="mCourseCredits" min="1" max="10" value="3"></div>
+          <div class="form-group"><label for="mCourseCredits">Số tín chỉ</label><input type="number" id="mCourseCredits" min="0.1" max="10" step="0.1" value="3"></div>
         </div>
         <div class="form-group"><label for="mCourseName">Tên học phần</label><input type="text" id="mCourseName" placeholder="Nhập tên học phần"></div>
-        <div class="form-row-2">
-          <div class="form-group"><label for="mCourseDept">Khoa quản lý</label><input type="text" id="mCourseDept" value="Công nghệ thông tin"></div>
-          <div class="form-group"><label for="mCourseClasses">Số lớp mở</label><input type="number" id="mCourseClasses" min="0" max="50" value="2"></div>
-        </div>
+        <div class="form-group"><label for="mCourseDescription">Mô tả</label><textarea id="mCourseDescription" placeholder="Mô tả học phần (không bắt buộc)"></textarea></div>
+        <div class="form-group"><label for="mCourseActive">Trạng thái</label><select id="mCourseActive"><option value="true">Đang hoạt động</option><option value="false">Ngừng hoạt động</option></select></div>
       </div>
       <div id="classFields" style="display:none">
         <div class="form-row-2">
           <div class="form-group"><label for="mClassCode">Mã lớp</label><input type="text" id="mClassCode" placeholder="VD: CS 44701"></div>
-          <div class="form-group"><label for="mClassRoom">Phòng học</label><input type="text" id="mClassRoom" placeholder="VD: P.300"></div>
+          <div class="form-group"><label for="mClassCourse">Học phần</label><select id="mClassCourse"></select></div>
         </div>
-        <div class="form-group"><label for="mClassCourse">Tên học phần</label><input type="text" id="mClassCourse" placeholder="VD: Mạng máy tính"></div>
         <div class="form-row-2">
-          <div class="form-group"><label for="mClassSchedule">Lịch học</label><input type="text" id="mClassSchedule" placeholder="VD: Thứ 2, Tiết 1–3"></div>
-          <div class="form-group"><label for="mClassLecturer">Giảng viên</label><input type="text" id="mClassLecturer" placeholder="Nhập tên giảng viên"></div>
+          <div class="form-group"><label for="mClassWeekday">Thứ</label><select id="mClassWeekday"><option value="2">Thứ 2</option><option value="3">Thứ 3</option><option value="4">Thứ 4</option><option value="5">Thứ 5</option><option value="6">Thứ 6</option><option value="7">Thứ 7</option><option value="1">Chủ nhật</option></select></div>
+          <div class="form-group"><label for="mClassRoom">Phòng học</label><select id="mClassRoom"><option value="">Chưa xếp phòng</option></select></div>
         </div>
-        <div class="form-group"><label for="mClassCapacity">Sĩ số (Hiện tại / Tối đa)</label><input type="text" id="mClassCapacity" value="30/45"></div>
+        <div class="form-row-2">
+          <div class="form-group"><label for="mClassStartPeriod">Tiết bắt đầu</label><input type="number" id="mClassStartPeriod" min="1" max="20" value="1" required></div>
+          <div class="form-group"><label for="mClassEndPeriod">Tiết kết thúc</label><input type="number" id="mClassEndPeriod" min="1" max="20" value="3" required></div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group"><label for="mClassLecturer">Giảng viên</label><input type="text" id="mClassLecturer" placeholder="Nhập tên giảng viên"></div>
+          <div class="form-group"><label for="mClassStatus">Trạng thái lớp</label><select id="mClassStatus"><option value="OPEN">Đang mở</option><option value="CLOSED">Đã đóng</option><option value="CANCELLED">Đã hủy</option></select></div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group"><label for="mClassEnrollment">Sĩ số hiện tại</label><input type="number" id="mClassEnrollment" min="0" value="0" readonly></div>
+          <div class="form-group"><label for="mClassCapacity">Sức chứa tối đa</label><input type="number" id="mClassCapacity" min="1" value="45" required></div>
+        </div>
       </div>
       <div class="modal-actions"><button class="btn-cancel" type="button" onclick="closeModal('manualCourseModal')">Hủy</button><button class="btn-submit" type="submit" id="manualSubmitBtn">Lưu thông tin</button></div>
     </form>
@@ -1416,18 +1400,8 @@ table.data-table tbody tr:hover{background:#fcfcff}
       <button class="modal-close" type="button" onclick="closeModal('prereqModal')">&times;</button>
     </div>
     <form id="prereqForm">
-      <div class="form-row-2">
-        <div class="form-group"><label for="pTargetCode">Mã học phần đích</label><input type="text" id="pTargetCode" placeholder="VD: CS 447" required></div>
-        <div class="form-group"><label for="pTargetName">Tên học phần đích</label><input type="text" id="pTargetName" placeholder="VD: Mạng máy tính" required></div>
-      </div>
-      <div class="form-row-2">
-        <div class="form-group"><label for="pReqCode">Mã tiên quyết bắt buộc</label><input type="text" id="pReqCode" placeholder="VD: CS 301" required></div>
-        <div class="form-group"><label for="pReqName">Tên môn tiên quyết</label><input type="text" id="pReqName" placeholder="VD: Cấu trúc dữ liệu" required></div>
-      </div>
-      <div class="form-row-2">
-        <div class="form-group"><label for="pPre1">Học trước 1 (Mã - Tên)</label><input type="text" id="pPre1" placeholder="VD: CS 211 - Lập trình OOP"></div>
-        <div class="form-group"><label for="pPre2">Học trước 2 (Mã - Tên)</label><input type="text" id="pPre2" placeholder="VD: MTH 251 - Toán rời rạc"></div>
-      </div>
+      <div class="form-group"><label for="pTargetCourse">Học phần</label><select id="pTargetCourse" required></select></div>
+      <div class="form-group"><label for="pPrerequisiteCourse">Học phần tiên quyết</label><select id="pPrerequisiteCourse" required></select></div>
       <div class="modal-actions"><button class="btn-cancel" type="button" onclick="closeModal('prereqModal')">Hủy</button><button class="btn-submit" type="submit" id="prereqSubmitBtn">Lưu điều kiện</button></div>
     </form>
   </div>
@@ -1436,358 +1410,6 @@ table.data-table tbody tr:hover{background:#fcfcff}
 <button class="fab-help" type="button" title="Mở Trợ giúp & cài đặt" onclick="switchPage('settings')">?</button>
 <div class="toast" id="toast"></div>
 
-<script>
-// ==================== 1. TỔNG QUAN & BIỂU ĐỒ ====================
-const chartData = {
-  '7d': [
-    { day: 'T2', pct: 58, val: '1.420 lượt' },
-    { day: 'T3', pct: 74, val: '1.850 lượt' },
-    { day: 'T4', pct: 64, val: '1.590 lượt' },
-    { day: 'T5', pct: 88, val: '2.190 lượt' },
-    { day: 'T6', pct: 78, val: '1.940 lượt' },
-    { day: 'T7', pct: 91, val: '2.280 lượt' },
-    { day: 'CN', pct: 84, val: '2.090 lượt' }
-  ],
-  '30d': [
-    { day: 'T2', pct: 66, val: '6.120 lượt' },
-    { day: 'T3', pct: 82, val: '7.540 lượt' },
-    { day: 'T4', pct: 75, val: '6.890 lượt' },
-    { day: 'T5', pct: 94, val: '8.720 lượt' },
-    { day: 'T6', pct: 86, val: '7.980 lượt' },
-    { day: 'T7', pct: 79, val: '7.310 lượt' },
-    { day: 'CN', pct: 71, val: '6.540 lượt' }
-  ]
-};
-function renderChart(range = '7d') {
-  document.getElementById('activityChart').innerHTML = chartData[range].map(item => `
-    <div class="bar-col"><div class="bar-track"><div class="bar-fill" style="height:${item.pct}%"><span class="bar-tip">${item.val}</span></div></div><span class="bar-day">${item.day}</span></div>
-  `).join('');
-}
-renderChart('7d');
-document.getElementById('chartRange').addEventListener('change', (e) => {
-  const val = e.target.value;
-  document.getElementById('chartSubLabel').textContent = val === '7d' ? 'Lượt truy cập và yêu cầu AI trong 7 ngày' : 'Lượt truy cập và yêu cầu AI trong 30 ngày';
-  renderChart(val);
-});
-
-// ==================== 2. TÀI KHOẢN ====================
-let accounts = [
-  { id: 1, initials: 'MA', name: 'Nguyễn Minh Anh', email: 'minhanh@dtu.edu.vn', code: 'SV102488', role: 'Sinh viên', status: 'active', date: '10/03/2026' },
-  { id: 2, initials: 'QB', name: 'Trần Quốc Bảo', email: 'quocbao@dtu.edu.vn', code: 'GV0092', role: 'Giảng viên', status: 'active', date: '12/03/2026' },
-  { id: 3, initials: 'HN', name: 'Lê Hoàng Nam', email: 'hoangnam@dtu.edu.vn', code: 'SV102403', role: 'Sinh viên', status: 'locked', date: '14/03/2026' },
-  { id: 4, initials: 'TH', name: 'Phạm Thu Hà', email: 'thuha@dtu.edu.vn', code: 'SV102497', role: 'Sinh viên', status: 'pending', date: '16/03/2026' },
-  { id: 5, initials: 'MQ', name: 'Võ Minh Quân', email: 'minhquan@dtu.edu.vn', code: 'AD0012', role: 'Admin', status: 'active', date: '18/03/2026' }
-];
-let totalCount = 2486, currentPage = 1, editingAccountId = null;
-const statusMeta = { active: { label: 'Hoạt động', cls: 'st-active' }, locked: { label: 'Đã khóa', cls: 'st-locked' }, pending: { label: 'Chờ xác thực', cls: 'st-pending' } };
-function getInitials(n) { const p = n.trim().split(/\s+/); return p.length === 1 ? p[0].slice(0, 2).toUpperCase() : (p[p.length - 2][0] + p[p.length - 1][0]).toUpperCase(); }
-function renderAccounts() {
-  const q = document.getElementById('accSearch').value.trim().toLowerCase();
-  const rf = document.getElementById('accRoleFilter').value;
-  const sf = document.getElementById('accStatusFilter').value;
-  const filtered = accounts.filter(a => (!q || a.name.toLowerCase().includes(q) || a.email.toLowerCase().includes(q) || a.code.toLowerCase().includes(q)) && (rf === 'all' || a.role === rf) && (sf === 'all' || a.status === sf));
-  const tbody = document.getElementById('accountsTbody');
-  if (!filtered.length) { tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:36px;color:#8992a8">Không tìm thấy tài khoản phù hợp.</td></tr>`; return; }
-  tbody.innerHTML = filtered.map(acc => {
-    const st = statusMeta[acc.status], isLocked = acc.status === 'locked';
-    const topIcon = isLocked ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>` : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`;
-    return `<tr><td><div class="user-cell"><div class="u-avatar">${acc.initials}</div><div><div class="u-name">${acc.name}</div><div class="u-email">${acc.email}</div></div></div></td><td>${acc.code}</td><td><select class="role-select" onchange="updateRole(${acc.id}, this.value)"><option value="Sinh viên" ${acc.role==='Sinh viên'?'selected':''}>Sinh viên</option><option value="Giảng viên" ${acc.role==='Giảng viên'?'selected':''}>Giảng viên</option><option value="Admin" ${acc.role==='Admin'?'selected':''}>Admin</option></select></td><td><span class="status-pill ${st.cls}">${st.label}</span></td><td>${acc.date}</td><td><div class="row-actions"><button class="act-icon-btn" type="button" onclick="toggleLock(${acc.id})">${topIcon}</button><button class="act-icon-btn" type="button" onclick="openEditAccount(${acc.id})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></div></td></tr>`;
-  }).join('');
-  document.getElementById('tableSummary').textContent = `Hiển thị 1–${filtered.length} trong ${totalCount.toLocaleString('vi-VN')} tài khoản`;
-}
-function updateRole(id, role) { const a = accounts.find(x => x.id === id); if (a) { a.role = role; showToast(`Đã cập nhật vai trò ${a.name} → ${role}`); } }
-function toggleLock(id) { const a = accounts.find(x => x.id === id); if (a) { a.status = a.status === 'locked' ? 'active' : 'locked'; showToast(a.status === 'locked' ? `Đã khóa ${a.code}` : `Đã kích hoạt ${a.code}`); renderAccounts(); } }
-function setPage(p) { currentPage = p; document.querySelectorAll('#pagination .page-btn').forEach((b, i) => { if (i >= 1 && i <= 3) b.classList.toggle('active', i === p); }); }
-function changePage(d) { setPage(Math.min(3, Math.max(1, currentPage + d))); }
-['accSearch', 'accRoleFilter', 'accStatusFilter'].forEach(id => { document.getElementById(id).addEventListener('input', renderAccounts); document.getElementById(id).addEventListener('change', renderAccounts); });
-renderAccounts();
-document.getElementById('openAddAccountBtn').addEventListener('click', () => { editingAccountId = null; document.getElementById('modalTitle').textContent = 'Thêm tài khoản mới'; document.getElementById('submitModalBtn').textContent = 'Tạo tài khoản'; document.getElementById('accountForm').reset(); document.getElementById('formErr').classList.remove('show'); openModal('accountModal'); });
-function openEditAccount(id) { const a = accounts.find(x => x.id === id); if (!a) return; editingAccountId = id; document.getElementById('modalTitle').textContent = 'Cập nhật tài khoản'; document.getElementById('submitModalBtn').textContent = 'Lưu thay đổi'; document.getElementById('inpName').value = a.name; document.getElementById('inpEmail').value = a.email; document.getElementById('inpCode').value = a.code; document.getElementById('inpRole').value = a.role; openModal('accountModal'); }
-document.getElementById('accountForm').addEventListener('submit', (e) => { e.preventDefault(); const name = document.getElementById('inpName').value.trim(), email = document.getElementById('inpEmail').value.trim(), code = document.getElementById('inpCode').value.trim().toUpperCase(), role = document.getElementById('inpRole').value; if (!name || !email || !code || !email.includes('@')) { document.getElementById('formErr').classList.add('show'); return; } if (editingAccountId) { const a = accounts.find(x => x.id === editingAccountId); Object.assign(a, { name, initials: getInitials(name), email, code, role }); showToast(`Đã cập nhật tài khoản ${code}`); } else { accounts.unshift({ id: Date.now(), initials: getInitials(name), name, email, code, role, status: 'active', date: '17/11/2026' }); totalCount++; showToast(`Đã tạo tài khoản ${code}`); } closeModal('accountModal'); renderAccounts(); });
-
-// ==================== 3. HỌC PHẦN & LỚP HỌC PHẦN ====================
-let catalogList = [
-  { id: 1, code: 'CS 447', name: 'Mạng máy tính', credits: 3, dept: 'Công nghệ thông tin', classes: 4, status: 'Đang mở', semester: 'HK II · 2025–2026' },
-  { id: 2, code: 'CS 445', name: 'Kỹ nghệ phần mềm', credits: 3, dept: 'Công nghệ thông tin', classes: 3, status: 'Đang mở', semester: 'HK II · 2025–2026' },
-  { id: 3, code: 'CS 466', name: 'Trí tuệ nhân tạo', credits: 3, dept: 'Công nghệ thông tin', classes: 2, status: 'Đang mở', semester: 'HK II · 2025–2026' },
-  { id: 4, code: 'CS 362', name: 'Cơ sở dữ liệu nâng cao', credits: 3, dept: 'Công nghệ thông tin', classes: 3, status: 'Đang mở', semester: 'HK II · 2025–2026' },
-  { id: 5, code: 'IS 385', name: 'Phân tích thiết kế hệ thống', credits: 3, dept: 'Công nghệ thông tin', classes: 2, status: 'Đang mở', semester: 'HK II · 2025–2026' }
-];
-let classList = [
-  { id: 101, classCode: 'CS 44701', courseName: 'Mạng máy tính', schedule: 'Thứ 2, Tiết 1–3', room: 'P.300', lecturer: 'Nguyễn Văn An', capacity: '32/45', semester: 'HK II · 2025–2026' },
-  { id: 102, classCode: 'CS 44502', courseName: 'Kỹ nghệ phần mềm', schedule: 'Thứ 3, Tiết 2–4', room: 'P.401', lecturer: 'Trần Minh Đức', capacity: '35/45', semester: 'HK II · 2025–2026' },
-  { id: 103, classCode: 'CS 46603', courseName: 'Trí tuệ nhân tạo', schedule: 'Thứ 4, Tiết 3–5', room: 'P.502', lecturer: 'Lê Thu Trang', capacity: '38/45', semester: 'HK II · 2025–2026' },
-  { id: 104, classCode: 'CS 36204', courseName: 'Cơ sở dữ liệu nâng cao', schedule: 'Thứ 5, Tiết 4–6', room: 'P.603', lecturer: 'Phạm Quốc Huy', capacity: '41/45', semester: 'HK II · 2025–2026' },
-  { id: 105, classCode: 'IS 38505', courseName: 'Phân tích thiết kế hệ thống', schedule: 'Thứ 6, Tiết 5–7', room: 'P.704', lecturer: 'Võ Thanh Hà', capacity: '44/45', semester: 'HK II · 2025–2026' }
-];
-let activeCourseSubTab = 'catalog', editingCourseItemId = null;
-function renderCoursesAndClasses() {
-  const q = document.getElementById('courseSearchInput').value.trim().toLowerCase();
-  const filteredCatalog = catalogList.filter(item => !q || item.code.toLowerCase().includes(q) || item.name.toLowerCase().includes(q) || item.dept.toLowerCase().includes(q));
-  document.getElementById('catalogTbody').innerHTML = filteredCatalog.length ? filteredCatalog.map(item => `<tr><td class="code-bold">${item.code}</td><td>${item.name}</td><td>${item.credits}</td><td>${item.dept}</td><td>${item.classes} lớp</td><td><span class="status-pill st-active">${item.status}</span></td><td style="text-align:center"><button class="act-icon-btn" type="button" onclick="openManualCourseModal(${item.id})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></td></tr>`).join('') : `<tr><td colspan="7" style="text-align:center;padding:34px;color:#8992a8">Không tìm thấy học phần phù hợp.</td></tr>`;
-  const filteredClasses = classList.filter(cls => !q || cls.classCode.toLowerCase().includes(q) || cls.courseName.toLowerCase().includes(q) || cls.lecturer.toLowerCase().includes(q));
-  document.getElementById('classesTbody').innerHTML = filteredClasses.length ? filteredClasses.map(cls => `<tr><td class="code-bold">${cls.classCode}</td><td>${cls.courseName}</td><td>${cls.schedule}</td><td>${cls.room}</td><td>${cls.lecturer}</td><td>${cls.capacity}</td><td style="text-align:center"><button class="act-icon-btn" type="button" onclick="openManualCourseModal(${cls.id})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></td></tr>`).join('') : `<tr><td colspan="7" style="text-align:center;padding:34px;color:#8992a8">Không tìm thấy lớp học phần phù hợp.</td></tr>`;
-}
-document.querySelectorAll('#courseSubTabs .sub-tab-btn').forEach(btn => btn.addEventListener('click', () => { activeCourseSubTab = btn.dataset.subtab; document.querySelectorAll('#courseSubTabs .sub-tab-btn').forEach(b => b.classList.toggle('active', b === btn)); document.getElementById('catalogTableCard').style.display = activeCourseSubTab === 'catalog' ? 'block' : 'none'; document.getElementById('classesTableCard').style.display = activeCourseSubTab === 'classes' ? 'block' : 'none'; }));
-document.getElementById('courseSearchInput').addEventListener('input', renderCoursesAndClasses);
-document.getElementById('courseSemesterFilter').addEventListener('change', (e) => showToast(`Đã chuyển dữ liệu sang ${e.target.value}`));
-renderCoursesAndClasses();
-
-const excelDropzone = document.getElementById('excelDropzone'), excelFileInput = document.getElementById('excelFileInput'), excelPickedInfo = document.getElementById('excelPickedInfo');
-let selectedExcelFile = null;
-document.getElementById('openExcelModalBtn').addEventListener('click', () => { selectedExcelFile = null; excelFileInput.value = ''; excelPickedInfo.classList.remove('show'); openModal('excelModal'); });
-excelDropzone.addEventListener('click', () => excelFileInput.click());
-excelDropzone.addEventListener('dragover', (e) => { e.preventDefault(); excelDropzone.classList.add('drag'); });
-excelDropzone.addEventListener('dragleave', () => excelDropzone.classList.remove('drag'));
-excelDropzone.addEventListener('drop', (e) => { e.preventDefault(); excelDropzone.classList.remove('drag'); if (e.dataTransfer.files[0]) handleExcelSelect(e.dataTransfer.files[0]); });
-excelFileInput.addEventListener('change', (e) => { if (e.target.files[0]) handleExcelSelect(e.target.files[0]); });
-function handleExcelSelect(file) { selectedExcelFile = file; document.getElementById('excelFileName').textContent = `${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB)`; excelPickedInfo.classList.add('show'); }
-document.getElementById('clearExcelFile').addEventListener('click', () => { selectedExcelFile = null; excelFileInput.value = ''; excelPickedInfo.classList.remove('show'); });
-document.getElementById('excelImportForm').addEventListener('submit', (e) => { e.preventDefault(); const sem = document.getElementById('excelSemester').value; if (!selectedExcelFile) { showToast('Vui lòng chọn tệp Excel từ Phòng Đào tạo trước khi nhập'); return; } closeModal('excelModal'); showToast(`Đã kiểm tra & nhập dữ liệu từ "${selectedExcelFile.name}" cho ${sem}`); });
-
-function openManualCourseModal(editId = null) {
-  editingCourseItemId = editId;
-  const isCatalog = activeCourseSubTab === 'catalog';
-  document.getElementById('catalogFields').style.display = isCatalog ? 'block' : 'none';
-  document.getElementById('classFields').style.display = isCatalog ? 'none' : 'block';
-  if (isCatalog) {
-    if (editId) { const item = catalogList.find(x => x.id === editId); document.getElementById('manualModalTitle').textContent = `Cập nhật học phần ${item.code}`; document.getElementById('mCourseCode').value = item.code; document.getElementById('mCourseCredits').value = item.credits; document.getElementById('mCourseName').value = item.name; document.getElementById('mCourseDept').value = item.dept; document.getElementById('mCourseClasses').value = item.classes; }
-    else { document.getElementById('manualModalTitle').textContent = 'Thêm học phần mới'; document.getElementById('mCourseCode').value = ''; document.getElementById('mCourseCredits').value = 3; document.getElementById('mCourseName').value = ''; document.getElementById('mCourseDept').value = 'Công nghệ thông tin'; document.getElementById('mCourseClasses').value = 2; }
-  } else {
-    if (editId) { const cls = classList.find(x => x.id === editId); document.getElementById('manualModalTitle').textContent = `Cập nhật lớp ${cls.classCode}`; document.getElementById('mClassCode').value = cls.classCode; document.getElementById('mClassRoom').value = cls.room; document.getElementById('mClassCourse').value = cls.courseName; document.getElementById('mClassSchedule').value = cls.schedule; document.getElementById('mClassLecturer').value = cls.lecturer; document.getElementById('mClassCapacity').value = cls.capacity; }
-    else { document.getElementById('manualModalTitle').textContent = 'Mở lớp học phần mới'; document.getElementById('mClassCode').value = ''; document.getElementById('mClassRoom').value = ''; document.getElementById('mClassCourse').value = ''; document.getElementById('mClassSchedule').value = ''; document.getElementById('mClassLecturer').value = ''; document.getElementById('mClassCapacity').value = '0/45'; }
-  }
-  openModal('manualCourseModal');
-}
-document.getElementById('openManualCourseBtn').addEventListener('click', () => openManualCourseModal(null));
-document.getElementById('manualCourseForm').addEventListener('submit', (e) => {
-  e.preventDefault();
-  if (activeCourseSubTab === 'catalog') {
-    const code = document.getElementById('mCourseCode').value.trim().toUpperCase(), name = document.getElementById('mCourseName').value.trim(), credits = Number(document.getElementById('mCourseCredits').value) || 3, dept = document.getElementById('mCourseDept').value.trim() || 'Công nghệ thông tin', classes = Number(document.getElementById('mCourseClasses').value) || 1;
-    if (!code || !name) { showToast('Vui lòng nhập mã và tên học phần'); return; }
-    if (editingCourseItemId) { Object.assign(catalogList.find(x => x.id === editingCourseItemId), { code, name, credits, dept, classes }); showToast(`Đã cập nhật học phần ${code}`); }
-    else { catalogList.unshift({ id: Date.now(), code, name, credits, dept, classes, status: 'Đang mở' }); const b = document.getElementById('badgeCatalogCount'); b.textContent = Number(b.textContent) + 1; showToast(`Đã thêm học phần ${code}`); }
-  } else {
-    const classCode = document.getElementById('mClassCode').value.trim().toUpperCase(), courseName = document.getElementById('mClassCourse').value.trim(), schedule = document.getElementById('mClassSchedule').value.trim() || 'Thứ 2, Tiết 1–3', room = document.getElementById('mClassRoom').value.trim() || 'P.301', lecturer = document.getElementById('mClassLecturer').value.trim() || 'Chưa phân công', capacity = document.getElementById('mClassCapacity').value.trim() || '0/45';
-    if (!classCode || !courseName) { showToast('Vui lòng nhập mã lớp và tên học phần'); return; }
-    if (editingCourseItemId) { Object.assign(classList.find(x => x.id === editingCourseItemId), { classCode, courseName, schedule, room, lecturer, capacity }); showToast(`Đã cập nhật lớp ${classCode}`); }
-    else { classList.unshift({ id: Date.now(), classCode, courseName, schedule, room, lecturer, capacity }); const b = document.getElementById('badgeClassCount'); b.textContent = Number(b.textContent) + 1; showToast(`Đã mở lớp học phần ${classCode}`); }
-  }
-  closeModal('manualCourseModal'); renderCoursesAndClasses();
-});
-
-// ==================== 4. ĐIỀU KIỆN TIÊN QUYẾT ====================
-let prereqTrees = [
-  { id: 1, targetCode: 'CS 447', targetName: 'Mạng máy tính', reqCode: 'CS 301', reqName: 'Cấu trúc dữ liệu', preCourses: [{ code: 'CS 211', name: 'Lập trình OOP' }, { code: 'MTH 251', name: 'Toán rời rạc' }] },
-  { id: 2, targetCode: 'CS 362', targetName: 'CSDL nâng cao', reqCode: 'CS 316', reqName: 'Cơ sở dữ liệu', preCourses: [{ code: 'CS 301', name: 'Cấu trúc dữ liệu' }, { code: 'MTH 251', name: 'Toán rời rạc' }] },
-  { id: 3, targetCode: 'CS 466', targetName: 'Trí tuệ nhân tạo', reqCode: 'MTH 251', reqName: 'Toán rời rạc', preCourses: [{ code: 'CS 301', name: 'Cấu trúc dữ liệu' }, { code: 'MTH 203', name: 'Xác suất thống kê' }] },
-  { id: 4, targetCode: 'CS 445', targetName: 'Kỹ nghệ phần mềm', reqCode: 'CS 211', reqName: 'Lập trình OOP', preCourses: [{ code: 'CS 101', name: 'Nhập môn lập trình' }, { code: 'CS 316', name: 'Cơ sở dữ liệu' }] }
-];
-let selectedTreeId = 1, totalRelations = 42, editingTreeMode = false;
-function renderPrereqList() {
-  const q = document.getElementById('prereqSearchInput').value.trim().toLowerCase();
-  const filtered = prereqTrees.filter(t => !q || t.targetCode.toLowerCase().includes(q) || t.targetName.toLowerCase().includes(q) || t.reqCode.toLowerCase().includes(q) || t.reqName.toLowerCase().includes(q));
-  const listEl = document.getElementById('prereqList');
-  if (!filtered.length) { listEl.innerHTML = `<div style="padding:28px;text-align:center;color:#8992a8;font-size:13px">Không tìm thấy học phần phù hợp.</div>`; return; }
-  listEl.innerHTML = filtered.map(item => `<button class="prereq-item ${item.id === selectedTreeId ? 'active' : ''}" type="button" onclick="selectPrereqTree(${item.id})"><span class="course-pill">${item.targetCode}</span><div class="prereq-item-info"><strong>${item.targetName}</strong><small>Yêu cầu: ${item.reqCode} · ${item.reqName}</small></div><svg class="prereq-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>`).join('');
-}
-function renderSelectedTree() {
-  const tree = prereqTrees.find(t => t.id === selectedTreeId) || prereqTrees[0];
-  if (!tree) { document.getElementById('treePanelTitle').textContent = 'Cây điều kiện · Chưa chọn học phần'; document.getElementById('treeCanvas').innerHTML = `<div style="padding:40px;color:#8992a8">Danh sách trống.</div>`; return; }
-  selectedTreeId = tree.id;
-  document.getElementById('treePanelTitle').textContent = `Cây điều kiện · ${tree.targetName}`;
-  const preList = tree.preCourses || [];
-  const branchesHtml = preList.length ? `<div class="tree-vline"></div><div class="tree-branches ${preList.length > 1 ? 'has-multi' : ''}">${preList.map(pre => `<div class="tree-branch-item"><div class="tree-node"><div class="node-code">${pre.code}</div><div class="node-name">${pre.name}</div><div class="node-role">Học trước</div></div></div>`).join('')}</div>` : '';
-  document.getElementById('treeCanvas').innerHTML = `<div class="tree-node target"><div class="node-code">${tree.targetCode}</div><div class="node-name">${tree.targetName}</div><div class="node-role">Học phần đích</div></div><div class="tree-vline"></div><div class="tree-node"><div class="node-code">${tree.reqCode}</div><div class="node-name">${tree.reqName}</div><div class="node-role">Tiên quyết bắt buộc</div></div>${branchesHtml}`;
-}
-function selectPrereqTree(id) { selectedTreeId = id; renderPrereqList(); renderSelectedTree(); }
-document.getElementById('prereqSearchInput').addEventListener('input', renderPrereqList);
-document.getElementById('openAddPrereqBtn').addEventListener('click', () => { editingTreeMode = false; document.getElementById('prereqModalTitle').textContent = 'Thêm điều kiện tiên quyết'; document.getElementById('prereqSubmitBtn').textContent = 'Tạo điều kiện'; document.getElementById('prereqForm').reset(); openModal('prereqModal'); });
-document.getElementById('editTreeBtn').addEventListener('click', () => { const tree = prereqTrees.find(t => t.id === selectedTreeId); if (!tree) return; editingTreeMode = true; document.getElementById('prereqModalTitle').textContent = `Chỉnh sửa cây · ${tree.targetCode}`; document.getElementById('prereqSubmitBtn').textContent = 'Lưu thay đổi'; document.getElementById('pTargetCode').value = tree.targetCode; document.getElementById('pTargetName').value = tree.targetName; document.getElementById('pReqCode').value = tree.reqCode; document.getElementById('pReqName').value = tree.reqName; document.getElementById('pPre1').value = tree.preCourses[0] ? `${tree.preCourses[0].code} - ${tree.preCourses[0].name}` : ''; document.getElementById('pPre2').value = tree.preCourses[1] ? `${tree.preCourses[1].code} - ${tree.preCourses[1].name}` : ''; openModal('prereqModal'); });
-document.getElementById('deleteTreeBtn').addEventListener('click', () => { const idx = prereqTrees.findIndex(t => t.id === selectedTreeId); if (idx === -1) return; const removed = prereqTrees[idx]; prereqTrees.splice(idx, 1); totalRelations = Math.max(0, totalRelations - 1); document.getElementById('prereqTotalText').textContent = `${totalRelations} quan hệ đang hoạt động`; selectedTreeId = prereqTrees[0] ? prereqTrees[0].id : null; renderPrereqList(); renderSelectedTree(); showToast(`Đã xóa điều kiện tiên quyết của ${removed.targetCode}`); });
-function parseCoursePair(str) { if (!str.trim()) return null; const parts = str.split('-'); return parts.length >= 2 ? { code: parts[0].trim().toUpperCase(), name: parts.slice(1).join('-').trim() } : { code: str.trim().toUpperCase(), name: 'Học phần cơ sở' }; }
-document.getElementById('prereqForm').addEventListener('submit', (e) => { e.preventDefault(); const targetCode = document.getElementById('pTargetCode').value.trim().toUpperCase(), targetName = document.getElementById('pTargetName').value.trim(), reqCode = document.getElementById('pReqCode').value.trim().toUpperCase(), reqName = document.getElementById('pReqName').value.trim(); if (targetCode === reqCode) { showToast('Phát hiện vòng lặp! Học phần đích không thể tiên quyết chính nó.'); return; } const preCourses = [parseCoursePair(document.getElementById('pPre1').value), parseCoursePair(document.getElementById('pPre2').value)].filter(Boolean); if (editingTreeMode) { const tree = prereqTrees.find(t => t.id === selectedTreeId); if (tree) { Object.assign(tree, { targetCode, targetName, reqCode, reqName, preCourses }); showToast(`Đã cập nhật cây điều kiện cho ${targetCode}`); } } else { const newId = Date.now(); prereqTrees.unshift({ id: newId, targetCode, targetName, reqCode, reqName, preCourses }); selectedTreeId = newId; totalRelations++; document.getElementById('prereqTotalText').textContent = `${totalRelations} quan hệ đang hoạt động`; showToast(`Đã thêm điều kiện tiên quyết cho ${targetCode}`); } closeModal('prereqModal'); renderPrereqList(); renderSelectedTree(); });
-renderPrereqList();
-renderSelectedTree();
-
-// ==================== 5. NHẬT KÝ HỆ THỐNG (MỚI - ẢNH BẠN GỬI) ====================
-const logsData = {
-  ai: {
-    headers: ['MÃ YÊU CẦU', 'TÁC VỤ', 'PHẢN HỒI', 'TIÊU THỤ', 'TRẠNG THÁI', 'THỜI ĐIỂM'],
-    rows: [
-      { id: 'AI-88421', task: 'Tạo 10 câu hỏi', latency: '1.842 ms', usage: '2.486 tokens', status: 'success', statusLabel: 'Thành công', time: '16/03 · 10:20', date: '2026-03-16' },
-      { id: 'AI-88420', task: 'Tạo lại câu hỏi', latency: '3.205 ms', usage: '842 tokens', status: 'success', statusLabel: 'Thành công', time: '16/03 · 9:21', date: '2026-03-16' },
-      { id: 'AI-88419', task: 'Tạo 20 câu hỏi', latency: '10.002 ms', usage: '—', status: 'timeout', statusLabel: 'Timeout', time: '16/03 · 8:22', date: '2026-03-16' },
-      { id: 'AI-88418', task: 'Tạo 15 câu hỏi', latency: '2.104 ms', usage: '3.128 tokens', status: 'success', statusLabel: 'Thành công', time: '16/03 · 7:23', date: '2026-03-16' }
-    ]
-  },
-  otp: {
-    headers: ['MÃ GIAO DỊCH', 'NGƯỜI NHẬN', 'PHẢN HỒI', 'LOẠI XÁC THỰC', 'TRẠNG THÁI', 'THỜI ĐIỂM'],
-    rows: [
-      { id: 'OTP-5104', task: 'minhanh@dtu.edu.vn', latency: '420 ms', usage: 'Kích hoạt tài khoản', status: 'success', statusLabel: 'Thành công', time: '16/03 · 10:15', date: '2026-03-16' },
-      { id: 'OTP-5103', task: 'thuha@dtu.edu.vn', latency: '518 ms', usage: 'Đặt lại mật khẩu', status: 'success', statusLabel: 'Thành công', time: '16/03 · 09:40', date: '2026-03-16' },
-      { id: 'OTP-5102', task: 'hoangnam@dtu.edu.vn', latency: '4.810 ms', usage: 'Đăng nhập thiết bị lạ', status: 'timeout', statusLabel: 'Timeout', time: '15/03 · 16:08', date: '2026-03-15' }
-    ]
-  },
-  file: {
-    headers: ['MÃ TỆP', 'TÊN HỌC LIỆU', 'THỜI GIAN XỬ LÝ', 'DUNG LƯỢNG', 'TRẠNG THÁI', 'THỜI ĐIỂM'],
-    rows: [
-      { id: 'DOC-3092', task: 'Bai_giang_Mang_may_tinh_C4.pdf', latency: '2.450 ms', usage: '4,8 MB', status: 'success', statusLabel: 'Thành công', time: '16/03 · 10:05', date: '2026-03-16' },
-      { id: 'DOC-3091', task: 'Danh_sach_lop_HK2_2026.xlsx', latency: '1.120 ms', usage: '1,2 MB', status: 'success', statusLabel: 'Thành công', time: '16/03 · 08:50', date: '2026-03-16' },
-      { id: 'DOC-3090', task: 'Giao_trinh_Tri_tue_nhan_tao.pdf', latency: '12.400 ms', usage: '48,5 MB', status: 'timeout', statusLabel: 'Timeout', time: '14/03 · 14:12', date: '2026-03-14' }
-    ]
-  }
-};
-
-let activeLogTab = 'ai';
-
-function renderLogsTable() {
-  const dataset = logsData[activeLogTab];
-  const fromD = document.getElementById('logFromDate').value;
-  const toD = document.getElementById('logToDate').value;
-  const stFilter = document.getElementById('logStatusFilter').value;
-
-  document.getElementById('logsThead').innerHTML = `<tr>${dataset.headers.map(h => `<th>${h}</th>`).join('')}</tr>`;
-
-  const filtered = dataset.rows.filter(r => {
-    const matchStatus = stFilter === 'all' || r.status === stFilter;
-    const matchFrom = !fromD || r.date >= fromD;
-    const matchTo = !toD || r.date <= toD;
-    return matchStatus && matchFrom && matchTo;
-  });
-
-  const tbody = document.getElementById('logsTbody');
-  if (!filtered.length) {
-    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:36px;color:#8992a8">Không có bản ghi nhật ký trong khoảng thời gian đã chọn.</td></tr>`;
-    return;
-  }
-
-  tbody.innerHTML = filtered.map(r => `
-    <tr>
-      <td class="code-bold">${r.id}</td>
-      <td>${r.task}</td>
-      <td>${r.latency}</td>
-      <td>${r.usage}</td>
-      <td><span class="status-pill ${r.status === 'success' ? 'st-active' : 'st-locked'}">${r.statusLabel}</span></td>
-      <td style="text-align:center">${r.time}</td>
-    </tr>
-  `).join('');
-}
-
-document.querySelectorAll('#logSubTabs .sub-tab-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    activeLogTab = btn.dataset.logtab;
-    document.querySelectorAll('#logSubTabs .sub-tab-btn').forEach(b => b.classList.toggle('active', b === btn));
-    renderLogsTable();
-  });
-});
-
-document.getElementById('applyLogFilterBtn').addEventListener('click', () => {
-  renderLogsTable();
-  showToast('Đã áp dụng bộ lọc nhật ký hệ thống');
-});
-
-document.getElementById('exportLogsExcelBtn').addEventListener('click', () => {
-  const dataset = logsData[activeLogTab];
-  const csvContent = '\uFEFF' + [
-    dataset.headers.join(','),
-    ...dataset.rows.map(r => [r.id, `"${r.task}"`, r.latency, r.usage, r.statusLabel, r.time].join(','))
-  ].join('\n');
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(blob);
-  link.download = `SmartEdu_NhatKy_${activeLogTab.toUpperCase()}_2026.csv`;
-  link.click();
-  showToast('Đã xuất tệp Excel nhật ký hệ thống');
-});
-
-renderLogsTable();
-
-// ==================== 6. TRỢ GIÚP & CÀI ĐẶT ====================
-document.getElementById('saveSystemSettingsBtn').addEventListener('click', () => {
-  const sem = document.getElementById('cfgSemester').value;
-  document.getElementById('sidebarSemTitle').textContent = sem;
-  showToast(`Đã lưu cấu hình hệ thống (${sem})`);
-});
-
-document.getElementById('supportTicketForm').addEventListener('submit', (e) => {
-  e.preventDefault();
-  document.getElementById('supDesc').value = '';
-  showToast('Đã gửi yêu cầu hỗ trợ tới Đội ngũ Kỹ thuật SmartEdu');
-});
-
-// ==================== 7. TIỆN ÍCH CHUNG ====================
-function openModal(id) { document.getElementById(id).classList.add('open'); }
-function closeModal(id) { document.getElementById(id).classList.remove('open'); }
-document.querySelectorAll('.overlay').forEach(ov => {
-  ov.addEventListener('click', (e) => { if (e.target === ov) ov.classList.remove('open'); });
-});
-
-function switchPage(pageId, push = true) {
-  if (!document.getElementById('page-' + pageId)) pageId = 'overview';
-  document.querySelectorAll('#nav button').forEach(btn => btn.classList.toggle('active', btn.dataset.page === pageId));
-  const helpBtn = document.getElementById('helpSettingsNavBtn');
-  if (helpBtn) helpBtn.classList.toggle('active', pageId === 'settings');
-  document.querySelectorAll('.page').forEach(sec => sec.classList.toggle('active', sec.id === 'page-' + pageId));
-  const contentEl = document.querySelector('.content');
-  if (contentEl) contentEl.scrollTop = 0;
-
-  const currentHash = (location.hash || "").replace("#", "");
-  if (currentHash !== pageId) {
-    if (push) {
-      history.pushState({ page: pageId }, "", "#" + pageId);
-    } else {
-      history.replaceState({ page: pageId }, "", "#" + pageId);
-    }
-  }
-}
-
-document.querySelectorAll('#nav button').forEach(btn => btn.addEventListener('click', () => switchPage(btn.dataset.page, true)));
-
-window.addEventListener("popstate", function(e) {
-  const pageFromState = e.state && e.state.page;
-  const pageFromHash = (location.hash || "").replace("#", "");
-  const targetPage = pageFromState || pageFromHash || "overview";
-  if (document.getElementById('page-' + targetPage)) {
-    switchPage(targetPage, false);
-  }
-});
-
-window.addEventListener("hashchange", function() {
-  const targetPage = (location.hash || "").replace("#", "") || "overview";
-  if (document.getElementById('page-' + targetPage)) {
-    switchPage(targetPage, false);
-  }
-});
-
-const adminInitialHash = (location.hash || "").replace("#", "");
-const adminInitialPage = document.getElementById("page-" + adminInitialHash) ? adminInitialHash : "overview";
-switchPage(adminInitialPage, false);
-history.replaceState({ page: adminInitialPage }, "", "#" + adminInitialPage);
-
-function adminLogout() {
-  localStorage.removeItem("smartedu_access_token");
-  localStorage.removeItem("smartedu_user");
-  window.location.replace("super_index.html");
-}
-
-const userMenu = document.getElementById('userMenu');
-document.getElementById('userTrigger').addEventListener('click', (e) => { e.stopPropagation(); userMenu.classList.toggle('open'); });
-document.addEventListener('click', () => userMenu.classList.remove('open'));
-
-document.addEventListener('keydown', (e) => {
-  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); document.getElementById('globalSearchInput').focus(); }
-  if (e.key === 'Escape') document.querySelectorAll('.overlay.open').forEach(ov => ov.classList.remove('open'));
-});
-
-let toastTimer;
-function showToast(msg) {
-  const el = document.getElementById('toast');
-  el.textContent = msg;
-  el.classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
-}
-</script>
+<script src="admin.js"></script>
 </body>
 </html>

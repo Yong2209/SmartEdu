@@ -1,12 +1,17 @@
 package com.smartedu.modules.user_management.service;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.smartedu.common.exception.BusinessException;
+import com.smartedu.common.security.AdminAccessGuard;
+import com.smartedu.modules.authentication.repository.UserSessionRepository;
+import com.smartedu.modules.authentication.service.RegistrationService;
+import com.smartedu.modules.system_monitoring.service.ActivityLogWriter;
 import com.smartedu.modules.user_management.dto.admin.AdminUserDtos;
 import com.smartedu.modules.user_management.entity.Role;
 import com.smartedu.modules.user_management.entity.User;
@@ -21,91 +26,141 @@ public class AdminUserService {
 
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
+    private final RegistrationService registrationService;
+    private final UserSessionRepository userSessionRepository;
+    private final AdminAccessGuard adminAccessGuard;
+    private final ActivityLogWriter activityLogWriter;
 
     @Transactional(readOnly = true)
     public List<AdminUserDtos.UserResponse> getUsers(String keyword) {
+        adminAccessGuard.requireAdmin();
+        String query = keyword == null ? "" : keyword.trim().toLowerCase();
+        return userRepository.findAllByOrderByCreatedAtDesc().stream()
+                .filter(user -> query.isEmpty()
+                        || contains(user.getFullName(), query)
+                        || contains(user.getUsername(), query)
+                        || contains(user.getEmail(), query)
+                        || contains(user.getStudentCode(), query)
+                        || contains(user.getPhone(), query))
+                .map(this::toResponse)
+                .toList();
+    }
 
-        List<User> users;
+    @Transactional(readOnly = true)
+    public List<AdminUserDtos.RoleResponse> getRoles() {
+        adminAccessGuard.requireAdmin();
+        return roleRepository.findAll().stream()
+                .sorted((left, right) -> left.getName().compareToIgnoreCase(right.getName()))
+                .map(role -> new AdminUserDtos.RoleResponse(role.getId(), role.getCode(), role.getName()))
+                .toList();
+    }
 
-        if (keyword == null || keyword.isBlank()) {
-            users = userRepository.findAllByOrderByCreatedAtDesc();
-        } else {
-            users = userRepository
-                    .findByEmailContainingIgnoreCaseOrStudentCodeContainingIgnoreCase(
-                            keyword,
-                            keyword
-                    );
+    @Transactional
+    public AdminUserDtos.UserResponse create(AdminUserDtos.CreateRequest request) {
+        User actor = adminAccessGuard.requireAdmin();
+        User user = registrationService.registerByAdmin(
+                request.fullName(), request.email(), request.username(), request.studentCode(),
+                request.password(), request.roleCode());
+        activityLogWriter.record(actor, "ADMIN_USER_CREATED", "USER", user.getId(),
+                Map.of("email", user.getEmail(), "roleCode", user.getRole().getCode()));
+        return toResponse(user);
+    }
+
+    @Transactional
+    public AdminUserDtos.UserResponse update(Long userId, AdminUserDtos.UpdateRequest request) {
+        User actor = adminAccessGuard.requireAdmin();
+        User user = getUser(userId);
+        String email = request.email().trim().toLowerCase();
+        String username = request.username().trim();
+        String studentCode = request.studentCode() == null || request.studentCode().isBlank()
+                ? null : request.studentCode().trim();
+
+        userRepository.findByEmail(email).filter(existing -> !existing.getId().equals(userId))
+                .ifPresent(existing -> { throw new BusinessException("Email đã được sử dụng.", HttpStatus.CONFLICT); });
+        userRepository.findByUsername(username).filter(existing -> !existing.getId().equals(userId))
+                .ifPresent(existing -> { throw new BusinessException("Tên đăng nhập đã được sử dụng.", HttpStatus.CONFLICT); });
+        if (studentCode != null) {
+            userRepository.findByStudentCode(studentCode).filter(existing -> !existing.getId().equals(userId))
+                    .ifPresent(existing -> { throw new BusinessException("Mã định danh đã được sử dụng.", HttpStatus.CONFLICT); });
         }
 
-        return users.stream().map(this::toResponse).toList();
+        boolean emailChanged = !user.getEmail().equalsIgnoreCase(email);
+        user.setFullName(request.fullName().trim());
+        user.setEmail(email);
+        user.setUsername(username);
+        user.setStudentCode(studentCode);
+        User saved = userRepository.save(user);
+        if (emailChanged) {
+            registrationService.restartEmailVerificationForAdmin(saved);
+            userSessionRepository.findByUserIdOrderByCreatedAtDesc(saved.getId()).forEach(session -> {
+                session.setRevokedAt(java.time.LocalDateTime.now());
+                userSessionRepository.save(session);
+            });
+            saved = userRepository.save(saved);
+        }
+        activityLogWriter.record(actor, "ADMIN_USER_UPDATED", "USER", saved.getId(),
+                Map.of("email", saved.getEmail(), "username", saved.getUsername()));
+        return toResponse(saved);
     }
 
     @Transactional
-    public AdminUserDtos.UserResponse changeRole(
-            Long userId,
-            AdminUserDtos.ChangeRoleRequest request
-    ) {
+    public AdminUserDtos.UserResponse changeRole(Long userId, AdminUserDtos.ChangeRoleRequest request) {
+        adminAccessGuard.requireAdmin();
         User user = getUser(userId);
-
-        Role role = roleRepository.findByCode(request.roleCode())
-                .orElseThrow(() -> new BusinessException(
-                        "Không tìm thấy vai trò.",
-                        HttpStatus.NOT_FOUND
-                ));
-
+        Role role = roleRepository.findByCode(request.roleCode().trim().toUpperCase())
+                .orElseThrow(() -> new BusinessException("Không tìm thấy vai trò.", HttpStatus.NOT_FOUND));
+        String previousRole = user.getRole().getCode();
         user.setRole(role);
-
-        return toResponse(userRepository.save(user));
+        User saved = userRepository.save(user);
+        activityLogWriter.record("ADMIN_USER_ROLE_CHANGED", "USER", saved.getId(),
+                Map.of("from", previousRole, "to", role.getCode()));
+        return toResponse(saved);
     }
 
     @Transactional
-    public AdminUserDtos.UserResponse changeStatus(
-            Long userId,
-            AdminUserDtos.AccountStatusRequest request
-    ) {
+    public AdminUserDtos.UserResponse changeStatus(Long userId, AdminUserDtos.AccountStatusRequest request) {
+        adminAccessGuard.requireAdmin();
         User user = getUser(userId);
-
-        String status = request.status().toUpperCase();
+        String status = request.status().trim().toUpperCase();
 
         if (!List.of("ACTIVE", "PENDING", "LOCKED").contains(status)) {
-            throw new BusinessException(
-                    "Trạng thái tài khoản không hợp lệ.",
-                    HttpStatus.BAD_REQUEST
-            );
+            throw new BusinessException("Trạng thái tài khoản không hợp lệ.", HttpStatus.BAD_REQUEST);
+        }
+        if ("ACTIVE".equals(status) && user.getEmailVerifiedAt() == null) {
+            throw new BusinessException("Tài khoản chưa xác thực email nên không thể kích hoạt.", HttpStatus.CONFLICT);
         }
 
+        String previousStatus = user.getAccountStatus();
         user.setAccountStatus(status);
-
+        user.setLockedAt("LOCKED".equals(status) ? java.time.LocalDateTime.now() : null);
+        User saved = userRepository.save(user);
         if ("LOCKED".equals(status)) {
-            user.setLockedAt(java.time.LocalDateTime.now());
-        } else {
-            user.setLockedAt(null);
+            userSessionRepository.findByUserIdOrderByCreatedAtDesc(saved.getId()).forEach(session -> {
+                session.setRevokedAt(java.time.LocalDateTime.now());
+                userSessionRepository.save(session);
+            });
         }
+        activityLogWriter.record("ADMIN_USER_STATUS_CHANGED", "USER", saved.getId(),
+                Map.of("from", previousStatus, "to", status));
+        return toResponse(saved);
+    }
 
-        return toResponse(userRepository.save(user));
+    private boolean contains(String value, String query) {
+        return value != null && value.toLowerCase().contains(query);
     }
 
     private User getUser(Long id) {
         return userRepository.findById(id)
-                .orElseThrow(() -> new BusinessException(
-                        "Không tìm thấy tài khoản.",
-                        HttpStatus.NOT_FOUND
-                ));
+                .orElseThrow(() -> new BusinessException("Không tìm thấy tài khoản.", HttpStatus.NOT_FOUND));
     }
 
     private AdminUserDtos.UserResponse toResponse(User user) {
         return new AdminUserDtos.UserResponse(
-                user.getId(),
-                user.getStudentCode(),
-                user.getUsername(),
-                user.getFullName(),
-                user.getEmail(),
-                user.getPhone(),
+                user.getId(), user.getStudentCode(), user.getUsername(), user.getFullName(),
+                user.getEmail(), user.getPhone(),
                 user.getRole() == null ? null : user.getRole().getCode(),
-                user.getAccountStatus(),
-                user.getCreatedAt() == null
-                        ? null
-                        : user.getCreatedAt().toString()
-        );
+                user.getRole() == null ? null : user.getRole().getName(),
+                user.getAccountStatus(), user.getEmailVerifiedAt() != null,
+                user.getCreatedAt() == null ? null : user.getCreatedAt().toString());
     }
 }

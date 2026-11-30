@@ -37,6 +37,13 @@ public class SavedScheduleController {
         return ApiResponse.success(savedScheduleService.getMySchedules());
     }
 
+    @GetMapping("/{id}")
+    public ApiResponse<SavedScheduleDtos.SavedScheduleDetail> getDetails(
+            @PathVariable Long id
+    ) {
+        return ApiResponse.success(savedScheduleService.getDetails(id));
+    }
+
     @PutMapping("/{id}")
     public ApiResponse<SavedScheduleDtos.SavedScheduleResponse> rename(
             @PathVariable Long id,

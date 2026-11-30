@@ -9,11 +9,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.smartedu.common.exception.BusinessException;
+import com.smartedu.common.security.AdminAccessGuard;
 import com.smartedu.modules.academic_management.dto.PrerequisiteDtos;
 import com.smartedu.modules.academic_management.entity.Course;
 import com.smartedu.modules.academic_management.entity.CoursePrerequisite;
 import com.smartedu.modules.academic_management.repository.CoursePrerequisiteRepository;
 import com.smartedu.modules.academic_management.repository.CourseRepository;
+import com.smartedu.modules.system_monitoring.service.ActivityLogWriter;
 
 import lombok.RequiredArgsConstructor;
 
@@ -23,11 +25,14 @@ public class PrerequisiteManagementService {
 
     private final CourseRepository courseRepository;
     private final CoursePrerequisiteRepository prerequisiteRepository;
+    private final AdminAccessGuard adminAccessGuard;
+    private final ActivityLogWriter activityLogWriter;
 
     @Transactional
     public PrerequisiteDtos.PrerequisiteResponse create(
             PrerequisiteDtos.CreateRequest request
     ) {
+        var actor = adminAccessGuard.requireAdmin();
         if (request.courseId().equals(request.prerequisiteCourseId())) {
             throw new BusinessException(
                     "Một học phần không thể là điều kiện tiên quyết của chính nó.",
@@ -58,15 +63,26 @@ public class PrerequisiteManagementService {
         CoursePrerequisite entity = CoursePrerequisite.builder()
                 .course(course)
                 .prerequisiteCourse(prerequisite)
+                .createdBy(actor)
                 .build();
 
-        return toResponse(prerequisiteRepository.save(entity));
+        CoursePrerequisite saved = prerequisiteRepository.save(entity);
+        activityLogWriter.record("ADMIN_PREREQUISITE_CREATED", "COURSE_PREREQUISITE", saved.getId(),
+                java.util.Map.of("courseId", course.getId(), "prerequisiteCourseId", prerequisite.getId()));
+        return toResponse(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public List<PrerequisiteDtos.PrerequisiteResponse> getAll() {
+        adminAccessGuard.requireAdmin();
+        return prerequisiteRepository.findAll().stream().map(this::toResponse).toList();
     }
 
     @Transactional(readOnly = true)
     public List<PrerequisiteDtos.PrerequisiteResponse> getByCourse(
             Long courseId
     ) {
+        adminAccessGuard.requireAdmin();
         getCourse(courseId);
 
         return prerequisiteRepository.findByCourseId(courseId)
@@ -77,6 +93,7 @@ public class PrerequisiteManagementService {
 
     @Transactional
     public void delete(Long courseId, Long prerequisiteCourseId) {
+        adminAccessGuard.requireAdmin();
         if (!prerequisiteRepository.existsByCourseIdAndPrerequisiteCourseId(
                 courseId,
                 prerequisiteCourseId
@@ -91,6 +108,8 @@ public class PrerequisiteManagementService {
                 courseId,
                 prerequisiteCourseId
         );
+        activityLogWriter.record("ADMIN_PREREQUISITE_DELETED", "COURSE", courseId,
+                java.util.Map.of("prerequisiteCourseId", prerequisiteCourseId));
     }
 
     private boolean wouldCreateCycle(

@@ -691,12 +691,16 @@ GO
 CREATE TABLE dbo.saved_schedules (
     id BIGINT IDENTITY(1,1) NOT NULL,
     user_id BIGINT NOT NULL,
-    schedule_option_id BIGINT NOT NULL,
+    schedule_option_id BIGINT NULL,
     display_name NVARCHAR(255) NOT NULL,
+    snapshot_json NVARCHAR(MAX) NULL,
     saved_at DATETIME2(6) NOT NULL DEFAULT (SYSDATETIME()),
     updated_at DATETIME2(6) NOT NULL DEFAULT (SYSDATETIME()),
     PRIMARY KEY (id),
-    CONSTRAINT uq_saved_schedules_user_option UNIQUE (user_id, schedule_option_id),
+    CONSTRAINT ck_saved_schedules_source CHECK (
+        (schedule_option_id IS NOT NULL AND snapshot_json IS NULL)
+        OR (schedule_option_id IS NULL AND snapshot_json IS NOT NULL)
+    ),
     CONSTRAINT fk_saved_schedules_user FOREIGN KEY (user_id) REFERENCES dbo.users(id) ON DELETE NO ACTION,
     CONSTRAINT fk_saved_schedules_option FOREIGN KEY (schedule_option_id) REFERENCES dbo.schedule_options(id) ON DELETE NO ACTION
 );
@@ -891,6 +895,16 @@ CREATE NONCLUSTERED INDEX idx_schedule_options_parent ON dbo.schedule_options (p
 CREATE NONCLUSTERED INDEX idx_schedule_option_sections_section ON dbo.schedule_option_sections (course_section_id);
 CREATE NONCLUSTERED INDEX idx_schedule_option_warnings_option ON dbo.schedule_option_warnings (schedule_option_id);
 CREATE NONCLUSTERED INDEX idx_saved_schedules_user_saved ON dbo.saved_schedules (user_id, saved_at);
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+SET ANSI_PADDING ON;
+SET ANSI_WARNINGS ON;
+SET CONCAT_NULL_YIELDS_NULL ON;
+SET ARITHABORT ON;
+SET NUMERIC_ROUNDABORT OFF;
+CREATE UNIQUE NONCLUSTERED INDEX uq_saved_schedules_user_option
+    ON dbo.saved_schedules (user_id, schedule_option_id)
+    WHERE schedule_option_id IS NOT NULL;
 CREATE NONCLUSTERED INDEX idx_schedule_exports_user_exported ON dbo.schedule_exports (user_id, exported_at);
 CREATE NONCLUSTERED INDEX idx_schedule_exports_option ON dbo.schedule_exports (schedule_option_id);
 CREATE NONCLUSTERED INDEX idx_course_catalog_import_errors_import_row ON dbo.course_catalog_import_errors (course_catalog_import_id, row_number);

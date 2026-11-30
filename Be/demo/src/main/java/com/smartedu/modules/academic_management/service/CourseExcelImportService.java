@@ -15,9 +15,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.smartedu.common.exception.BusinessException;
+import com.smartedu.common.security.AdminAccessGuard;
 import com.smartedu.modules.academic_management.dto.CourseImportDtos;
 import com.smartedu.modules.academic_management.entity.Course;
 import com.smartedu.modules.academic_management.repository.CourseRepository;
+import com.smartedu.modules.system_monitoring.service.ActivityLogWriter;
 
 import lombok.RequiredArgsConstructor;
 
@@ -26,10 +28,13 @@ import lombok.RequiredArgsConstructor;
 public class CourseExcelImportService {
 
     private final CourseRepository courseRepository;
+    private final AdminAccessGuard adminAccessGuard;
+    private final ActivityLogWriter activityLogWriter;
 
     public CourseImportDtos.ImportResponse importCourses(
             MultipartFile file
     ) {
+        adminAccessGuard.requireAdmin();
         if (file == null || file.isEmpty()) {
             throw new BusinessException(
                     "Vui lòng chọn file Excel.",
@@ -110,11 +115,14 @@ public class CourseExcelImportService {
                 .filter(CourseImportDtos.ImportRowResult::success)
                 .count();
 
-        return new CourseImportDtos.ImportResponse(
+        CourseImportDtos.ImportResponse response = new CourseImportDtos.ImportResponse(
                 results.size(),
                 success,
                 results.size() - success,
                 results
         );
+        activityLogWriter.record("ADMIN_COURSES_IMPORTED", "COURSE", null,
+                java.util.Map.of("totalRows", response.totalRows(), "successRows", response.successRows(), "errorRows", response.errorRows()));
+        return response;
     }
 }

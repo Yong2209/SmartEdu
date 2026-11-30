@@ -86,6 +86,52 @@ public class RegistrationService {
     }
 
     @Transactional
+    public User registerByAdmin(
+            String fullName,
+            String emailValue,
+            String usernameValue,
+            String studentCode,
+            String rawPassword,
+            String roleCode
+    ) {
+        String email = emailValue.trim().toLowerCase();
+        String username = usernameValue.trim();
+        String normalizedRoleCode = roleCode.trim().toUpperCase();
+
+        if (userRepository.existsByEmail(email) || userRepository.existsByUsername(username)) {
+            throw new BusinessException("Email hoặc tên đăng nhập đã được sử dụng.");
+        }
+        if (studentCode != null && !studentCode.isBlank()
+                && userRepository.existsByStudentCode(studentCode.trim())) {
+            throw new BusinessException("Mã định danh đã được sử dụng.");
+        }
+
+        Role role = roleRepository.findByCode(normalizedRoleCode)
+                .orElseThrow(() -> new BusinessException("Không tìm thấy vai trò."));
+
+        User user = new User();
+        user.setRole(role);
+        user.setStudentCode(studentCode == null || studentCode.isBlank() ? null : studentCode.trim());
+        user.setUsername(username);
+        user.setFullName(fullName.trim());
+        user.setEmail(email);
+        user.setPasswordHash(passwordEncoder.encode(rawPassword));
+        user.setAccountStatus("PENDING");
+
+        User savedUser = userRepository.save(user);
+        sendVerificationOtp(savedUser);
+        return savedUser;
+    }
+
+    @Transactional
+    public void restartEmailVerificationForAdmin(User user) {
+        user.setEmailVerifiedAt(null);
+        user.setAccountStatus("PENDING");
+        user.setLockedAt(null);
+        sendVerificationOtp(user);
+    }
+
+    @Transactional
     public void resendVerification(ResendVerificationRequest request) {
         String email = request.email().trim().toLowerCase();
         User user = userRepository.findByEmail(email)

@@ -24,6 +24,11 @@ public class PrerequisiteManagementController {
 
     private final PrerequisiteManagementService service;
 
+    @GetMapping
+    public ApiResponse<List<PrerequisiteDtos.PrerequisiteResponse>> getAll() {
+        return ApiResponse.success(service.getAll());
+    }
+
     @PostMapping
     public ApiResponse<PrerequisiteDtos.PrerequisiteResponse> create(
             @Valid @RequestBody PrerequisiteDtos.CreateRequest request
