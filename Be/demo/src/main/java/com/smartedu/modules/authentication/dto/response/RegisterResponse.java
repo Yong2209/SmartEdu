@@ -4,6 +4,7 @@ public record RegisterResponse(
         Long userId,
         String email,
         String accountStatus,
-        String message
+        String message,
+        int resendAfterSeconds
 ) {
 }

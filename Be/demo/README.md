@@ -9,8 +9,9 @@
 
 ## Environment variables
 
-Copy `.env.example` to `.env` and provide real values. Do not commit database
-credentials or JWT secrets.
+Copy `.env.example` to `.env` and provide real values. Spring Boot imports this
+local file; `.env` is ignored by Git. Do not commit database credentials, email
+credentials, API keys, or JWT secrets.
 
 | Variable | Description |
 |---|---|
@@ -22,8 +23,44 @@ credentials or JWT secrets.
 | `SMARTEDU_CORS_ALLOWED_ORIGINS` | Comma-separated frontend origins |
 | `SMARTEDU_JWT_SECRET` | JWT signing secret |
 | `SMARTEDU_JWT_EXPIRATION_MS` | Access-token lifetime |
+| `SMARTEDU_AI_API_KEY` | Optional Gemini key for AI features; keep it in the environment |
 
-The application reads environment variables through `application.properties`.
+The application reads configuration from environment variables through
+`application.properties`. Environment variables take precedence over values
+from `.env`.
+
+## Email OTP / SMTP
+
+The authentication flow sends six-digit verification and password-reset codes
+through Spring Boot Mail. It never writes OTP values to application logs. Copy
+`.env.example` to `.env` and set your SMTP values there, or provide them through
+your process environment or IDE run configuration. Do not commit the real
+`.env` file or SMTP credentials.
+
+For Gmail, enable 2-Step Verification and create an App Password for this
+application. Then set `SMARTEDU_MAIL_HOST=smtp.gmail.com`,
+`SMARTEDU_MAIL_PORT=587`, `SMARTEDU_MAIL_SMTP_AUTH=true`, and
+`SMARTEDU_MAIL_STARTTLS=true`. Use the account address for both
+`SMARTEDU_MAIL_USERNAME` and `SMARTEDU_MAIL_FROM`, and put that account's
+provider-issued app password in `SMARTEDU_MAIL_PASSWORD`.
+
+PowerShell environment-variable alternative (replace the placeholders locally;
+do not paste credentials into source files):
+
+```powershell
+$env:SMARTEDU_MAIL_USERNAME = "your-account@gmail.com"
+$env:SMARTEDU_MAIL_PASSWORD = "your-app-password"
+$env:SMARTEDU_MAIL_FROM = "your-account@gmail.com"
+cd Be\demo
+.\mvnw.cmd spring-boot:run
+```
+
+`SMARTEDU_EMAIL_OTP_EXPIRATION_MINUTES` and
+`SMARTEDU_PASSWORD_RESET_EXPIRATION_MINUTES` configure validity periods;
+`SMARTEDU_EMAIL_OTP_MAX_ATTEMPTS` limits wrong codes and
+`SMARTEDU_EMAIL_OTP_RESEND_SECONDS` sets the resend cooldown. For an existing
+SQL Server database, run `Database/SmartEdu_EMAIL_OTP_MIGRATION.sql` once to
+add the failed-attempt counter to the existing password-reset table.
 
 For an existing SmartEdu database, run
 `Database/SmartEdu_SAVED_SCHEDULES_MIGRATION.sql` once before deploying the
@@ -73,9 +110,9 @@ as `Authorization: Bearer <token>` when calling protected APIs.
 Password recovery uses `POST /api/auth/forgot-password` followed by
 `POST /api/auth/reset-password`.
 
-For local development without SMTP, set
-`SMARTEDU_MAIL_CONSOLE_FALLBACK=true`; OTP/reset tokens are printed in the
-backend log. Keep this disabled in production and configure real SMTP values.
+OTP email delivery requires SMTP settings. There is no console fallback: when
+the sender address or SMTP transport is unavailable, the API returns a generic
+delivery error and never includes the OTP in its response or backend logs.
 
 ## Architecture
 

@@ -91,9 +91,11 @@ CREATE TABLE dbo.password_reset_tokens (
     token_hash NVARCHAR(255) NOT NULL,
     expires_at DATETIME2(6) NOT NULL,
     used_at DATETIME2(6) NULL,
+    attempt_count INT NOT NULL DEFAULT 0,
     created_at DATETIME2(6) NOT NULL DEFAULT (SYSDATETIME()),
     PRIMARY KEY (id),
     CONSTRAINT uq_password_reset_token_hash UNIQUE (token_hash),
+    CONSTRAINT chk_password_reset_attempt_count CHECK (attempt_count >= 0),
     CONSTRAINT fk_password_reset_user FOREIGN KEY (user_id) REFERENCES dbo.users(id) ON DELETE CASCADE
 );
 GO

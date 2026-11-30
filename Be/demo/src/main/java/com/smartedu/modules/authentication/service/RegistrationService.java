@@ -2,11 +2,14 @@ package com.smartedu.modules.authentication.service;
 
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.Locale;
 
 import jakarta.transaction.Transactional;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -18,6 +21,7 @@ import com.smartedu.modules.authentication.dto.request.VerifyEmailRequest;
 import com.smartedu.modules.authentication.dto.response.RegisterResponse;
 import com.smartedu.modules.authentication.entity.EmailOtp;
 import com.smartedu.modules.authentication.repository.EmailOtpRepository;
+import com.smartedu.modules.authentication.dto.response.OtpDeliveryResponse;
 import com.smartedu.modules.user_management.entity.Role;
 import com.smartedu.modules.user_management.entity.User;
 import com.smartedu.modules.user_management.repository.RoleRepository;
@@ -35,6 +39,7 @@ public class RegistrationService {
     private final EmailVerificationClient emailClient;
     private final int otpExpirationMinutes;
     private final int maxOtpAttempts;
+    private final int otpResendIntervalSeconds;
 
     public RegistrationService(
             UserRepository userRepository,
@@ -43,7 +48,8 @@ public class RegistrationService {
             PasswordEncoder passwordEncoder,
             EmailVerificationClient emailClient,
             @Value("${smartedu.auth.email-otp-expiration-minutes:15}") int otpExpirationMinutes,
-            @Value("${smartedu.auth.max-email-otp-attempts:5}") int maxOtpAttempts) {
+            @Value("${smartedu.auth.max-email-otp-attempts:5}") int maxOtpAttempts,
+            @Value("${smartedu.auth.otp-resend-interval-seconds:60}") int otpResendIntervalSeconds) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.emailOtpRepository = emailOtpRepository;
@@ -51,6 +57,7 @@ public class RegistrationService {
         this.emailClient = emailClient;
         this.otpExpirationMinutes = otpExpirationMinutes;
         this.maxOtpAttempts = maxOtpAttempts;
+        this.otpResendIntervalSeconds = Math.max(1, otpResendIntervalSeconds);
     }
 
     @Transactional
@@ -82,7 +89,8 @@ public class RegistrationService {
                 savedUser.getId(),
                 savedUser.getEmail(),
                 savedUser.getAccountStatus(),
-                "Registration successful. Please verify the OTP sent to your email.");
+                "Đăng ký thành công. Mã xác thực đã được gửi đến email của bạn.",
+                otpResendIntervalSeconds);
     }
 
     @Transactional
@@ -125,6 +133,7 @@ public class RegistrationService {
 
     @Transactional
     public void restartEmailVerificationForAdmin(User user) {
+        ensureResendAllowed(user);
         user.setEmailVerifiedAt(null);
         user.setAccountStatus("PENDING");
         user.setLockedAt(null);
@@ -132,38 +141,40 @@ public class RegistrationService {
     }
 
     @Transactional
-    public void resendVerification(ResendVerificationRequest request) {
+    public OtpDeliveryResponse resendVerification(ResendVerificationRequest request) {
         String email = request.email().trim().toLowerCase();
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new BusinessException("User not found"));
+                .orElseThrow(() -> new BusinessException("Không tìm thấy tài khoản.", HttpStatus.NOT_FOUND));
 
         if (user.getEmailVerifiedAt() != null) {
-            throw new BusinessException("Email has already been verified");
+            throw new BusinessException("Email này đã được xác thực.", HttpStatus.CONFLICT);
         }
 
+        ensureResendAllowed(user);
         sendVerificationOtp(user);
+        return new OtpDeliveryResponse(otpResendIntervalSeconds);
     }
 
-    @Transactional
+    @Transactional(dontRollbackOn = BusinessException.class)
     public void verifyEmail(VerifyEmailRequest request) {
         String email = request.email().trim().toLowerCase();
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new BusinessException("User not found"));
+                .orElseThrow(() -> new BusinessException("Không tìm thấy tài khoản.", HttpStatus.NOT_FOUND));
 
         if (user.getEmailVerifiedAt() != null) {
-            throw new BusinessException("Email has already been verified");
+            throw new BusinessException("Email này đã được xác thực.", HttpStatus.CONFLICT);
         }
 
         EmailOtp otp = emailOtpRepository
                 .findTopByUserIdAndUsedAtIsNullOrderByCreatedAtDesc(user.getId())
-                .orElseThrow(() -> new BusinessException("Verification OTP not found"));
+                .orElseThrow(() -> new BusinessException("Không tìm thấy mã xác thực. Hãy gửi lại mã mới.", HttpStatus.NOT_FOUND));
 
-        if (otp.getExpiresAt().isBefore(LocalDateTime.now())) {
-            throw new BusinessException("Verification OTP has expired");
+        if (!otp.getExpiresAt().isAfter(LocalDateTime.now())) {
+            throw new BusinessException("Mã xác thực đã hết hạn. Hãy gửi lại mã mới.", HttpStatus.GONE);
         }
 
         if (otp.getAttemptCount() >= maxOtpAttempts) {
-            throw new BusinessException("Maximum OTP attempts exceeded");
+            throw new BusinessException("Bạn đã nhập sai quá số lần cho phép. Hãy gửi lại mã mới sau thời gian chờ.", HttpStatus.TOO_MANY_REQUESTS);
         }
 
         if (!java.security.MessageDigest.isEqual(
@@ -171,7 +182,7 @@ public class RegistrationService {
                 otp.getOtpHash().getBytes(StandardCharsets.UTF_8))) {
             otp.setAttemptCount(otp.getAttemptCount() + 1);
             emailOtpRepository.save(otp);
-            throw new BusinessException("Invalid verification OTP");
+            throw new BusinessException("Mã xác thực không chính xác.", HttpStatus.BAD_REQUEST);
         }
 
         otp.setUsedAt(LocalDateTime.now());
@@ -183,7 +194,7 @@ public class RegistrationService {
     }
 
     private void sendVerificationOtp(User user) {
-        String otp = String.format("%06d", SECURE_RANDOM.nextInt(1_000_000));
+        String otp = String.format(Locale.ROOT, "%06d", SECURE_RANDOM.nextInt(1_000_000));
         String otpHash = constantTimeHexSha256(otp);
 
         EmailOtp emailOtp = new EmailOtp();
@@ -195,6 +206,29 @@ public class RegistrationService {
         emailOtpRepository.save(emailOtp);
 
         emailClient.sendOtp(user.getEmail(), otp);
+    }
+
+    private void ensureResendAllowed(User user) {
+        emailOtpRepository.findTopByUserIdOrderByCreatedAtDesc(user.getId())
+                .map(otp -> secondsUntilResend(otp.getCreatedAt()))
+                .filter(seconds -> seconds > 0)
+                .ifPresent(seconds -> {
+                    throw new BusinessException(
+                            "Vui lòng đợi thêm " + seconds + " giây trước khi gửi lại mã OTP.",
+                            HttpStatus.TOO_MANY_REQUESTS
+                    );
+                });
+    }
+
+    private int secondsUntilResend(LocalDateTime lastSentAt) {
+        if (lastSentAt == null) {
+            return 0;
+        }
+        long remainingMillis = Duration.between(
+                LocalDateTime.now(),
+                lastSentAt.plusSeconds(otpResendIntervalSeconds)
+        ).toMillis();
+        return remainingMillis <= 0 ? 0 : (int) Math.min(Integer.MAX_VALUE, (remainingMillis + 999) / 1000);
     }
 
     private String normalizeOptional(String value) {

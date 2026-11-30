@@ -11,6 +11,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.mail.MailException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -25,6 +27,8 @@ import com.smartedu.common.api.ErrorResponse;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     private ResponseEntity<ErrorResponse> build(
             HttpStatus status,
@@ -123,9 +127,10 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleMailException(
             MailException exception,
             HttpServletRequest request) {
+        LOGGER.warn("SmartEdu email delivery failed ({})", exception.getClass().getSimpleName());
         return build(
                 HttpStatus.SERVICE_UNAVAILABLE,
-                "Email service is unavailable. Check SMTP configuration.",
+                "Không thể gửi email lúc này. Vui lòng kiểm tra cấu hình SMTP hoặc thử lại sau.",
                 request,
                 List.of());
     }

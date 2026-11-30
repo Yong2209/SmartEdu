@@ -308,7 +308,7 @@ table.h td{padding:18px 20px;border-top:1px solid var(--border);color:#6b7590}ta
 .prog{height:5px;border-radius:5px;background:#eceef6;margin-bottom:18px;overflow:hidden}.prog div{height:100%;background:var(--primary);transition:.2s}
 .pick{cursor:pointer;margin-bottom:8px}.pick:hover{border-color:#8d84ed}.pick.sel{border-color:var(--primary);background:#efedff}
 .pick.bad{border-color:#f3c2c2;background:#fdf1f1}.pick.bad i{background:#f9d6d6;color:#dc2626}
-.qnav{display:flex;justify-content:space-between;gap:10px;margin-top:18px}
+.qnav{display:flex;justify-content:space-between;gap:10px;margin-top:18px;flex-wrap:wrap}
 .big{font-size:44px;font-weight:700;color:var(--primary);text-align:center}.res-s{text-align:center;color:var(--muted);font-size:13px;margin-bottom:16px}
 
 /* ===== CÂU TRẢ LỜI SAI ===== */
@@ -324,6 +324,19 @@ table.h td{padding:18px 20px;border-top:1px solid var(--border);color:#6b7590}ta
 .w-ans b{color:#273047;font-weight:600}
 .w-act{margin-top:2px}
 .w-act .btn-outline{padding:9px 16px;font-size:13px;border-radius:10px}
+#wResume[hidden]{display:none}
+.review-progress-label{display:flex;justify-content:space-between;gap:12px;margin:-4px 0 16px;color:var(--muted);font-size:12px}
+.review-source{margin:0 0 14px;padding:11px 13px;border-radius:10px;background:#f7f7fb;color:#68738b;font-size:12px;line-height:1.6}
+.review-feedback{margin-top:14px;padding:13px 15px;border:1px solid;border-radius:12px;font-size:13px;line-height:1.6}
+.review-feedback.correct{border-color:#bce9d5;background:#effaf4;color:#147a54}
+.review-feedback.incorrect{border-color:#f1c8c8;background:#fff4f3;color:#aa3434}
+.review-explanation{margin-top:7px;color:#536079}
+.review-choice.correct-answer{border-color:#53b58c;background:#effaf4}
+.review-choice.wrong-answer{border-color:#e28383;background:#fff4f3}
+.review-done{text-align:center;padding:24px 10px}
+.review-done .done-icon{display:grid;place-items:center;width:54px;height:54px;margin:0 auto 12px;border-radius:50%;background:#e6f7f0;color:#15976a;font-size:28px}
+.review-done h3{margin:0 0 6px;color:#273047;font-size:19px}
+.review-done p{margin:0;color:var(--muted);font-size:13px}
 
 /* ============ LẬP THỜI KHÓA BIỂU (3 BƯỚC) ============ */
 .sch-head-acts{display:none;align-items:center;gap:10px}
@@ -799,6 +812,7 @@ table.tt td:first-child{border-left:0;text-align:center;vertical-align:middle;ba
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-15-6.7L3 8M3 3v5h5M3 12a9 9 0 0 0 15 6.7L21 16M21 21v-5h-5"/></svg>
               <span id="wBtnTxt">Ôn tập toàn bộ 0 câu</span>
             </button>
+            <button class="btn-outline" id="wResume" type="button" hidden>Tiếp tục phiên ôn tập</button>
           </div>
           <div class="wrong-grid" id="wrongGrid"></div>
         </div>
@@ -1322,7 +1336,9 @@ document.addEventListener("DOMContentLoaded", function () {
       const fieldErrors = Array.isArray(payload.fieldErrors)
         ? payload.fieldErrors.map(error => error.field + ": " + error.message).join("\n")
         : "";
-      throw new Error(fieldErrors || payload.message || "Không thể kết nối với máy chủ.");
+      const error = new Error(fieldErrors || payload.message || "Không thể kết nối với máy chủ.");
+      error.status = response.status;
+      throw error;
     }
     return payload;
   }
@@ -1956,9 +1972,11 @@ document.addEventListener("DOMContentLoaded", function () {
   /* ----- Tự luyện & Câu trả lời sai ----- */
   let dur=15;
   let wrongList = [];
-  let wSeq = 0;
+  let wrongQuestionsLoadError = "";
+  const ACTIVE_REVIEW_STORAGE_KEY = "smartedu_active_review_session_id";
 
   async function refreshPractice(){
+    await loadSavedSets();
     const keep=$("prSet").value;
     $("prSet").innerHTML=savedSets.map(s=>`<option value="${s.id}">${esc(s.name)} (${s.qs.length} câu)</option>`).join("")||'<option value="">Chưa có bộ câu hỏi đã lưu</option>';
     if(keep&&savedSets.some(s=>s.id==keep)) $("prSet").value=keep;
@@ -1975,30 +1993,41 @@ document.addEventListener("DOMContentLoaded", function () {
         attemptId:h.attemptId,
         details:h.details||[]
       }));
-      wrongList=[];
-      for(const h of (data.history||[])){
-        if(!h.attemptId) continue;
-        try{
-          const review=await requestApi("/api/ai/quizzes/attempts/"+h.attemptId+"/review-wrong");
-          for(const item of (review.data?.items||[])){
-            wrongList.push({
-              id:wSeq++,
-              topic:h.quizTitle||"Bài kiểm tra",
-              daysAgo:0,
-              questionContent:item.questionContent,
-              correctAnswer:item.correctAnswer,
-              explanation:item.explanation,
-              referenceExcerpt:item.referenceExcerpt
-            });
-          }
-        }catch(error){
-          // Keep the history usable if one review session fails.
-        }
-      }
     }catch(error){
       attempts=[];
       toast(error.message);
     }
+    try{
+      const response=await requestApi("/api/ai/review/wrong-questions");
+      wrongQuestionsLoadError="";
+      const today=new Date(); today.setHours(0,0,0,0);
+      wrongList=(response.data||[]).map(item=>{
+        const submittedAt=item.submittedAt?new Date(item.submittedAt):new Date();
+        const submittedDay=new Date(submittedAt); submittedDay.setHours(0,0,0,0);
+        return {
+          id:item.sourceAttemptAnswerId,
+          sourceAttemptAnswerId:item.sourceAttemptAnswerId,
+          attemptId:item.attemptId,
+          quizTestId:item.quizTestId,
+          questionSetId:item.questionSetId,
+          questionId:item.questionId,
+          topic:item.quizTitle||item.questionSetTitle||"Bài kiểm tra",
+          submittedAt,
+          daysAgo:Math.max(0,Math.floor((today-submittedDay)/86400000)),
+          questionContent:item.questionContent,
+          yourAnswer:item.yourAnswer,
+          correctAnswer:item.correctAnswer,
+          explanation:item.explanation,
+          referenceExcerpt:item.referenceExcerpt,
+          options:item.options||[]
+        };
+      });
+    }catch(error){
+      wrongList=[];
+      wrongQuestionsLoadError=error.message||"Không thể tải danh sách câu trả lời sai.";
+      toast(error.message);
+    }
+    await refreshResumeReviewButton();
     renderRecent(); renderWrong(); renderHist();
   }
   function updSum(){const s=savedSets.find(x=>x.id==$("prSet").value);$("sumQ").textContent=(s?s.qs.length:0)+" câu hỏi";$("sumT").textContent=dur+" phút";}
@@ -2025,7 +2054,8 @@ document.addEventListener("DOMContentLoaded", function () {
     let list = wrongList.filter(w => filter === "all" || w.topic === filter);
     list.sort((a,b) => sort === "old" ? b.daysAgo - a.daysAgo : a.daysAgo - b.daysAgo);
 
-    $("wBtnTxt").textContent = `Ôn tập toàn bộ ${list.length} câu`;
+    const uniqueQuestionCount = new Set(list.map(w => w.questionId)).size;
+    $("wBtnTxt").textContent = `Ôn tập ${uniqueQuestionCount} câu`;
     $("wReviewAll").disabled = !list.length;
 
     $("wrongGrid").innerHTML = list.length ? list.map(w => {
@@ -2037,6 +2067,7 @@ document.addEventListener("DOMContentLoaded", function () {
           <span class="w-time">${timeTxt}</span>
         </div>
         <div class="w-q">${esc(w.questionContent||"Câu hỏi không khả dụng")}</div>
+        <div class="w-ans"><b>Câu trả lời của bạn:</b> ${esc(w.yourAnswer||"Bỏ trống")}</div>
         <div class="w-ans"><b>Đáp án đúng:</b> ${esc(w.correctAnswer||"Không có dữ liệu")}</div>
         <div class="w-act">
           <button class="btn-outline w-retry" type="button">
@@ -2044,28 +2075,241 @@ document.addEventListener("DOMContentLoaded", function () {
           </button>
         </div>
       </article>`;
-    }).join("") : '<div class="empty">Tuyệt vời! Bạn không còn câu trả lời sai nào trong mục này.</div>';
+    }).join("") : wrongQuestionsLoadError
+      ? `<div class="empty">${esc(wrongQuestionsLoadError)}<br><button class="btn-outline" id="wRetryLoad" type="button" style="margin-top:12px">Thử tải lại</button></div>`
+      : '<div class="empty">Tuyệt vời! Bạn không còn câu trả lời sai nào trong mục này.</div>';
+  }
+
+  async function refreshResumeReviewButton(){
+    const button=$("wResume"), sessionId=sessionStorage.getItem(ACTIVE_REVIEW_STORAGE_KEY);
+    if(!sessionId){button.hidden=true;return;}
+    button.hidden=false;
+    button.disabled=true;
+    button.textContent="Đang kiểm tra phiên ôn tập...";
+    try{
+      const response=await requestApi("/api/ai/review/sessions/"+encodeURIComponent(sessionId));
+      const session=response.data;
+      if(!session || session.sessionStatus==="COMPLETED"){
+        sessionStorage.removeItem(ACTIVE_REVIEW_STORAGE_KEY);
+        button.hidden=true;
+        return;
+      }
+      button.textContent=`Tiếp tục ôn tập (${session.masteredCount||0}/${session.totalItems||0})`;
+    }catch(error){
+      if(error.status===403 || error.status===404){
+        sessionStorage.removeItem(ACTIVE_REVIEW_STORAGE_KEY);
+        button.hidden=true;
+      }else{
+        button.textContent="Tiếp tục phiên ôn tập";
+      }
+    }finally{
+      button.disabled=false;
+    }
+  }
+
+  function nextPendingReviewIndex(fromIndex){
+    if(!reviewRun || !reviewRun.items.length) return -1;
+    for(let step=1;step<reviewRun.items.length;step++){
+      const index=(fromIndex+step)%reviewRun.items.length;
+      if(reviewRun.items[index].reviewStatus!=="MASTERED") return index;
+    }
+    return -1;
+  }
+
+  function openReviewSession(session,title){
+    if(!session || !Array.isArray(session.items) || !session.items.length){
+      throw new Error("Phiên ôn tập không còn câu hỏi cần làm.");
+    }
+    reviewRun={
+      sessionId:session.reviewSessionId,
+      title:title||"Ôn tập câu trả lời sai",
+      sessionStatus:session.sessionStatus,
+      items:session.items,
+      masteredCount:session.masteredCount||0,
+      index:Math.max(0,session.items.findIndex(item=>item.reviewStatus!=="MASTERED")),
+      selectedOptionId:null,
+      result:null,
+      submitting:false
+    };
+    run={mode:"review"};
+    sessionStorage.setItem(ACTIVE_REVIEW_STORAGE_KEY,String(session.reviewSessionId));
+    const resumeButton=$("wResume");
+    resumeButton.hidden=false;
+    resumeButton.disabled=false;
+    resumeButton.textContent=`Tiếp tục ôn tập (${reviewRun.masteredCount}/${reviewRun.items.length})`;
+    qo.classList.add("open"); document.body.classList.add("modal-open");
+    drawReviewQuestion();
+  }
+
+  function drawReviewQuestion(){
+    if(!reviewRun) return;
+    const total=reviewRun.items.length;
+    const mastered=reviewRun.items.filter(item=>item.reviewStatus==="MASTERED").length;
+    reviewRun.masteredCount=mastered;
+    if(reviewRun.sessionStatus==="COMPLETED" || mastered===total){
+      reviewRun.sessionStatus="COMPLETED";
+      sessionStorage.removeItem(ACTIVE_REVIEW_STORAGE_KEY);
+      $("wResume").hidden=true;
+      qb.innerHTML=`<div class="review-done"><div class="done-icon">✓</div><h3>Bạn đã nắm vững các câu sai</h3><p>Đã hoàn thành ${total} câu ôn tập. Tiến độ đã được lưu.</p></div>
+        <div class="qnav" style="justify-content:flex-end"><button class="btn-submit" id="reviewClose" type="button">Đóng</button></div>`;
+      return;
+    }
+
+    const item=reviewRun.items[reviewRun.index];
+    const options=[...(item.options||[])].sort((a,b)=>(a.displayOrder||0)-(b.displayOrder||0));
+    const result=reviewRun.result;
+    const nextIndex=nextPendingReviewIndex(reviewRun.index);
+    const feedback=result?`<div class="review-feedback ${result.isCorrect?"correct":"incorrect"}" role="status" aria-live="polite">
+      <b>${result.isCorrect?"Chính xác!":"Chưa chính xác, hãy ghi nhớ đáp án đúng."}</b>
+      <div>Đáp án đúng: <strong>${esc(result.correctAnswer||item.correctAnswer||"Chưa có đáp án")}</strong></div>
+      ${result.explanation||item.explanation?`<div class="review-explanation">${esc(result.explanation||item.explanation)}</div>`:""}
+      ${result.referenceExcerpt||item.referenceExcerpt?`<div class="review-explanation"><b>Nguồn:</b> ${esc(result.referenceExcerpt||item.referenceExcerpt)}</div>`:""}
+    </div>`:"";
+    let actions="";
+    if(!result){
+      actions=`<button class="btn-cancel" id="reviewExit" type="button" ${reviewRun.submitting?"disabled":""}>Lưu tiến độ &amp; thoát</button>
+        <button class="btn-submit" id="reviewSubmit" type="button" ${reviewRun.selectedOptionId==null||reviewRun.submitting?"disabled":""}>${reviewRun.submitting?"Đang kiểm tra...":"Kiểm tra đáp án"}</button>`;
+    }else if(!result.isCorrect){
+      actions=`<button class="btn-cancel" id="reviewExit" type="button" ${reviewRun.submitting?"disabled":""}>Lưu tiến độ &amp; thoát</button>
+        ${nextIndex>=0?'<button class="btn-outline" id="reviewNext" type="button">Câu sai tiếp theo</button>':''}
+        <button class="btn-submit" id="reviewRetry" type="button">Thử lại câu này</button>`;
+    }else{
+      actions=`<button class="btn-cancel" id="reviewExit" type="button" ${reviewRun.submitting?"disabled":""}>Lưu tiến độ &amp; thoát</button>
+        <button class="btn-submit" id="reviewNext" type="button">${nextIndex>=0?"Câu tiếp theo":"Hoàn thành"}</button>`;
+    }
+
+    qb.innerHTML=`<div class="qbar"><h2>${esc(reviewRun.title)}</h2><button class="btn-cancel" id="reviewExitTop" type="button" aria-label="Lưu tiến độ và đóng" ${reviewRun.submitting?"disabled":""}>Đóng</button></div>
+      <div class="review-progress-label"><span>Câu ${reviewRun.index+1}/${total}</span><span>Đã nắm vững ${mastered}/${total}</span></div>
+      <div class="prog"><div style="width:${total?mastered/total*100:0}%"></div></div>
+      ${item.yourPreviousAnswer?`<div class="review-source"><b>Trả lời trước đây:</b> ${esc(item.yourPreviousAnswer)}</div>`:""}
+      <div class="q-t">${esc(item.questionContent||"Câu hỏi không khả dụng")}</div>
+      <div class="ops">${options.map(option=>{
+        const selected=String(reviewRun.selectedOptionId)===String(option.id);
+        const className=["op","pick","review-choice",selected?"sel":"",result&&option.isCorrect?"correct-answer":"",result&&selected&&!result.isCorrect?"wrong-answer":""].filter(Boolean).join(" ");
+        return `<div class="${className}" role="radio" aria-checked="${selected}" tabindex="${result?"-1":"0"}" data-review-option="${option.id}"><i>${esc(option.optionLabel||"•")}</i>${esc(option.content||"")}${result&&option.isCorrect?"<em>✓</em>":result&&selected?"<em>✗</em>":""}</div>`;
+      }).join("")}</div>
+      ${feedback}<div class="qnav">${actions}</div>`;
+  }
+
+  async function startWrongPractice(items,title){
+    if(!items || !items.length) return toast("Không có câu sai để ôn tập.");
+    const questionIds=[...new Set(items.map(item=>item.questionId).filter(Boolean))];
+    if(!questionIds.length) return toast("Không tìm thấy câu hỏi cần ôn tập.");
+    const attemptIds=new Set(items.map(item=>item.attemptId).filter(Boolean));
+    const quizTestIds=new Set(items.map(item=>item.quizTestId).filter(Boolean));
+    const request={questionIds};
+    if(attemptIds.size===1) request.attemptId=[...attemptIds][0];
+    else if(quizTestIds.size===1) request.quizTestId=[...quizTestIds][0];
+    else {
+      const questionSetIds=new Set(items.map(item=>item.questionSetId).filter(Boolean));
+      if(questionSetIds.size===1) request.questionSetId=[...questionSetIds][0];
+    }
+    const button=$("wReviewAll");
+    button.disabled=true;
+    try{
+      const response=await requestApi("/api/ai/review/sessions",{
+        method:"POST",
+        body:JSON.stringify(request)
+      });
+      openReviewSession(response.data,title);
+      await refreshResumeReviewButton();
+    }catch(error){toast(error.message);}
+    finally{button.disabled=false;renderWrong();}
+  }
+
+  async function startAttemptReview(attemptId,title){
+    const button=$("wReviewAll");
+    button.disabled=true;
+    try{
+      const response=await requestApi("/api/ai/review/sessions",{
+        method:"POST",
+        body:JSON.stringify({attemptId})
+      });
+      openReviewSession(response.data,title||"Ôn tập câu trả lời sai");
+      await refreshResumeReviewButton();
+    }catch(error){toast(error.message);}
+    finally{button.disabled=false;}
+  }
+
+  async function resumeReviewSession(){
+    const sessionId=sessionStorage.getItem(ACTIVE_REVIEW_STORAGE_KEY);
+    if(!sessionId) return refreshResumeReviewButton();
+    const button=$("wResume"); button.disabled=true; button.textContent="Đang mở phiên ôn tập...";
+    try{
+      const response=await requestApi("/api/ai/review/sessions/"+encodeURIComponent(sessionId));
+      openReviewSession(response.data,"Tiếp tục ôn tập câu trả lời sai");
+    }catch(error){
+      if(error.status===403 || error.status===404){
+        sessionStorage.removeItem(ACTIVE_REVIEW_STORAGE_KEY);
+        button.hidden=true;
+      }
+      toast(error.message);
+    }finally{button.disabled=false;}
+  }
+
+  async function submitReviewAnswer(){
+    if(!reviewRun || reviewRun.selectedOptionId==null || reviewRun.submitting) return;
+    const item=reviewRun.items[reviewRun.index];
+    reviewRun.submitting=true; drawReviewQuestion();
+    try{
+      const response=await requestApi(`/api/ai/review/sessions/${reviewRun.sessionId}/items/${item.reviewSessionItemId}/answer`,{
+        method:"POST",
+        body:JSON.stringify({selectedOptionId:reviewRun.selectedOptionId})
+      });
+      const result=response.data;
+      item.reviewStatus=result.reviewStatus;
+      item.lastIsCorrect=result.isCorrect;
+      reviewRun.result=result;
+      reviewRun.sessionStatus=result.sessionStatus;
+      reviewRun.submitting=false;
+      if(result.sessionStatus==="COMPLETED"){
+        sessionStorage.removeItem(ACTIVE_REVIEW_STORAGE_KEY);
+        $("wResume").hidden=true;
+      }else{
+        $("wResume").hidden=false;
+        $("wResume").textContent=`Tiếp tục ôn tập (${reviewRun.items.filter(x=>x.reviewStatus==="MASTERED").length}/${reviewRun.items.length})`;
+      }
+      drawReviewQuestion();
+    }catch(error){
+      reviewRun.submitting=false;
+      toast(error.message);
+      drawReviewQuestion();
+    }
+  }
+
+  function advanceReviewSession(){
+    if(!reviewRun) return;
+    if(reviewRun.sessionStatus==="COMPLETED") return drawReviewQuestion();
+    const nextIndex=nextPendingReviewIndex(reviewRun.index);
+    if(nextIndex<0){
+      if(reviewRun.items[reviewRun.index].reviewStatus==="MASTERED") return drawReviewQuestion();
+      reviewRun.result=null;
+      reviewRun.selectedOptionId=null;
+    }else{
+      reviewRun.index=nextIndex;
+      reviewRun.result=null;
+      reviewRun.selectedOptionId=null;
+    }
+    drawReviewQuestion();
   }
 
   $("wFilter").addEventListener("change", renderWrong);
   $("wSort").addEventListener("change", renderWrong);
 
-  function startWrongPractice(items, title){
-    toast("Hãy tạo bài kiểm tra mới từ bộ câu hỏi để ôn tập.");
-  }
-
   $("wrongGrid").addEventListener("click", e => {
+    if(e.target.closest("#wRetryLoad")){refreshPractice();return;}
     const btn = e.target.closest(".w-retry");
     if(!btn) return;
     const w = wrongList.find(x => x.id == btn.closest(".w-card").dataset.id);
     if(w) startWrongPractice([w], "Ôn lại câu sai · " + w.topic);
   });
 
-  $("wReviewAll").addEventListener("click", () => {
+  $("wReviewAll").addEventListener("click", async () => {
     const filter = $("wFilter").value;
     const list = wrongList.filter(w => filter === "all" || w.topic === filter);
-    startWrongPractice(list, filter === "all" ? "Ôn tập toàn bộ câu sai" : "Ôn câu sai · " + filter);
+    await startWrongPractice(list, filter === "all" ? "Ôn tập toàn bộ câu sai" : "Ôn câu sai · " + filter);
   });
+  $("wResume").addEventListener("click", resumeReviewSession);
 
   function renderHist(){
     const m=$("hSort").value, l=[...attempts].sort((a,b)=>m==="old"?a.date-b.date:m==="hi"?pt(b)-pt(a):m==="lo"?pt(a)-pt(b):b.date-a.date);
@@ -2083,13 +2327,14 @@ document.addEventListener("DOMContentLoaded", function () {
         name:response.data.quizTitle,
         ok:response.data.correctCount||0,
         total:(response.data.correctCount||0)+(response.data.incorrectCount||0)+(response.data.unansweredCount||0),
-        details:response.data.details||[]
+        details:response.data.details||[],
+        attemptId:response.data.attemptId
       });
     }catch(error){toast(error.message);}
   });
 
   /* ----- Làm bài ----- */
-  const qo=$("quizOv"), qb=$("quizBox"); let run=null;
+  const qo=$("quizOv"), qb=$("quizBox"); let run=null, reviewRun=null;
   $("prStart").addEventListener("click",async ()=>{
     const s=savedSets.find(x=>x.id==$("prSet").value);
     if(!s) return toast("Hãy lưu một bộ câu hỏi trước khi tự luyện");
@@ -2109,7 +2354,7 @@ document.addEventListener("DOMContentLoaded", function () {
       if(!data || !Array.isArray(data.questions) || !data.questions.length){
         throw new Error("AI không thể khởi tạo bài kiểm tra.");
       }
-      run={set:s,sessionId:data.sessionId,qs:data.questions,ans:{},i:0,left:dur*60,start:Date.now()};
+      run={mode:"quiz",set:s,sessionId:data.sessionId,qs:data.questions,ans:{},i:0,left:dur*60,start:Date.now()};
       qo.classList.add("open"); document.body.classList.add("modal-open"); drawQ();
       run.tm=setInterval(()=>{run.left--;const t=$("qt");if(t)t.textContent=pad(Math.floor(run.left/60))+":"+pad(run.left%60);if(run.left<=0)finish(true);},1000);
     }catch(error){toast(error.message);}
@@ -2127,21 +2372,48 @@ document.addEventListener("DOMContentLoaded", function () {
   }
   qb.addEventListener("click",e=>{
     if(e.target.id==="qClose"){ closeQuiz(); return; }
+    if(e.target.id==="reviewResultWrong"){
+      const attemptId=Number(e.target.dataset.attemptId);
+      startAttemptReview(attemptId,"Ôn lại câu sai trong bài kiểm tra");
+      return;
+    }
+    if(e.target.id==="reviewClose"){closeQuiz();return;}
     if(!run) return;
+    if(run.mode==="review"){
+      if(e.target.id==="reviewExit"||e.target.id==="reviewExitTop"){
+        closeQuiz();
+        toast("Tiến độ ôn tập đã được lưu.");
+        return;
+      }
+      if(e.target.id==="reviewSubmit"){submitReviewAnswer();return;}
+      if(e.target.id==="reviewRetry"){
+        reviewRun.result=null;
+        reviewRun.selectedOptionId=null;
+        drawReviewQuestion();
+        return;
+      }
+      if(e.target.id==="reviewNext"){advanceReviewSession();return;}
+      const reviewOption=e.target.closest("[data-review-option]");
+      if(reviewOption&&!reviewRun.result&&!reviewRun.submitting){
+        reviewRun.selectedOptionId=Number(reviewOption.dataset.reviewOption);
+        drawReviewQuestion();
+      }
+      return;
+    }
     const p=e.target.closest(".pick"); if(p){run.ans[run.i]=+p.dataset.k;drawQ();return;}
     if(e.target.id==="qPrev"){run.i--;drawQ();} else if(e.target.id==="qNext"){run.i++;drawQ();}
     else if(e.target.id==="qDone"){const un=run.qs.length-Object.keys(run.ans).length;if(!un||confirm("Còn "+un+" câu chưa trả lời. Nộp bài?"))finish(false);}
     else if(e.target.id==="qExit"){if(confirm("Thoát và bỏ bài làm này?"))closeQuiz();}
   });
-  function closeQuiz(){if(run)clearInterval(run.tm);run=null;qo.classList.remove("open");document.body.classList.remove("modal-open");}
+  qb.addEventListener("keydown",e=>{
+    if((e.key==="Enter"||e.key===" ")&&e.target.matches("[data-review-option]")){
+      e.preventDefault();
+      e.target.click();
+    }
+  });
+  function closeQuiz(){if(run)clearInterval(run.tm);run=null;reviewRun=null;qo.classList.remove("open");document.body.classList.remove("modal-open");}
   async function finish(auto){
     clearInterval(run.tm);
-    if(!run.sessionId){
-      run=null;
-      toast("Phiên ôn tập sai cần bắt đầu từ một bài kiểm tra đã lưu");
-      closeQuiz();
-      return;
-    }
     const answers=run.qs.map((q,i)=>{
       const selectedIndex=run.ans[i];
       const option=selectedIndex!==undefined && q.options ? q.options[selectedIndex] : null;
@@ -2164,7 +2436,8 @@ document.addEventListener("DOMContentLoaded", function () {
         time:pad(Math.floor(el/60))+":"+pad(el%60),
         ok:result.correctCount||0,
         total:(result.correctCount||0)+(result.incorrectCount||0)+(result.unansweredCount||0),
-        details:result.details||[]
+        details:result.details||[],
+        attemptId:result.attemptId
       };
       await refreshPractice();
       run=null;
@@ -2178,11 +2451,13 @@ document.addEventListener("DOMContentLoaded", function () {
   function showBackendResult(a){
     qo.classList.add("open"); document.body.classList.add("modal-open");
     const score=a.total?Math.round(a.ok/a.total*100)/10:0;
+    const wrongCount=(a.details||[]).filter(detail=>!detail.isCorrect).length;
+    const reviewAction=a.attemptId&&wrongCount?`<button class="btn-outline" id="reviewResultWrong" data-attempt-id="${a.attemptId}" type="button">Ôn lại ${wrongCount} câu sai</button>`:"";
     qb.innerHTML=`<div class="qbar"><h2>Kết quả: ${esc(a.name)}</h2></div><div class="big">${score.toFixed(1)}</div><div class="res-s">${a.ok}/${a.total} câu đúng</div>
       ${(a.details||[]).map((d,i)=>`<div class="q" style="margin:0 0 10px"><div class="q-t"><b>Câu ${i+1}.</b> ${esc(d.questionContent)}</div>
       <div class="ops"><div class="op ${d.isCorrect?"ok":"bad"}">${esc(d.selectedOptionText||"Chưa chọn đáp án")}${d.isCorrect?"<em>✓</em>":""}</div></div>
       <details><summary>Giải thích &amp; đáp án đúng</summary><p style="margin-top:6px"><b>Đáp án:</b> ${esc(d.correctAnswerText||"")}<br>${esc(d.explanation||"Không có giải thích.")}<br><b>Nguồn:</b> ${esc(d.referenceExcerpt||"Không có")}</p></details></div>`).join("")}
-      <div class="qnav" style="justify-content:flex-end"><button class="btn-submit" id="qClose">Đóng</button></div>`;
+      <div class="qnav" style="justify-content:space-between">${reviewAction}<button class="btn-submit" id="qClose">Đóng</button></div>`;
   }
   function showResult(a){
     qo.classList.add("open"); document.body.classList.add("modal-open");

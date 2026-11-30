@@ -18,6 +18,7 @@ import com.smartedu.modules.authentication.dto.request.ResendVerificationRequest
 import com.smartedu.modules.authentication.dto.request.ResetPasswordRequest;
 import com.smartedu.modules.authentication.dto.request.VerifyEmailRequest;
 import com.smartedu.modules.authentication.dto.response.LoginResponse;
+import com.smartedu.modules.authentication.dto.response.OtpDeliveryResponse;
 import com.smartedu.modules.authentication.dto.response.RegisterResponse;
 import com.smartedu.modules.authentication.service.AuthenticationService;
 import com.smartedu.modules.authentication.service.PasswordResetService;
@@ -56,17 +57,20 @@ public class AuthenticationController {
     }
 
     @PostMapping("/forgot-password")
-    public ApiResponse<Void> forgotPassword(
+    public ApiResponse<OtpDeliveryResponse> forgotPassword(
             @Valid @RequestBody ForgotPasswordRequest request) {
-        passwordResetService.requestReset(request);
-        return ApiResponse.success(null, "If the email exists, a reset token has been sent");
+        OtpDeliveryResponse delivery = passwordResetService.requestReset(request);
+        return ApiResponse.success(
+                delivery,
+                "Nếu email tồn tại, mã OTP đã được gửi. Vui lòng kiểm tra hộp thư đến và thư rác."
+        );
     }
 
     @PostMapping("/reset-password")
     public ApiResponse<Void> resetPassword(
             @Valid @RequestBody ResetPasswordRequest request) {
         passwordResetService.resetPassword(request);
-        return ApiResponse.success(null, "Password reset successfully");
+        return ApiResponse.success(null, "Đặt lại mật khẩu thành công. Bạn có thể đăng nhập bằng mật khẩu mới.");
     }
 
     @PostMapping("/register")
@@ -74,19 +78,19 @@ public class AuthenticationController {
             @Valid @RequestBody RegisterRequest request) {
         RegisterResponse response = registrationService.register(request);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success(response, "Account registered"));
+                .body(ApiResponse.success(response, response.message()));
     }
 
     @PostMapping("/verify-email")
     public ApiResponse<Void> verifyEmail(@Valid @RequestBody VerifyEmailRequest request) {
         registrationService.verifyEmail(request);
-        return ApiResponse.success(null, "Email verified successfully");
+        return ApiResponse.success(null, "Email đã được xác thực thành công. Bạn có thể đăng nhập.");
     }
 
     @PostMapping("/resend-verification")
-    public ApiResponse<Void> resendVerification(
+    public ApiResponse<OtpDeliveryResponse> resendVerification(
             @Valid @RequestBody ResendVerificationRequest request) {
-        registrationService.resendVerification(request);
-        return ApiResponse.success(null, "Verification OTP sent");
+        OtpDeliveryResponse delivery = registrationService.resendVerification(request);
+        return ApiResponse.success(delivery, "Mã xác thực mới đã được gửi. Vui lòng kiểm tra email.");
     }
 }

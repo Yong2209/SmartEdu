@@ -12,4 +12,6 @@ public interface EmailOtpRepository extends JpaRepository<EmailOtp, Long> {
     List<EmailOtp> findByUserIdOrderByCreatedAtDesc(Long userId);
 
     Optional<EmailOtp> findTopByUserIdAndUsedAtIsNullOrderByCreatedAtDesc(Long userId);
+
+    Optional<EmailOtp> findTopByUserIdOrderByCreatedAtDesc(Long userId);
 }

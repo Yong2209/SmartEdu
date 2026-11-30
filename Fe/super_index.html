@@ -171,6 +171,88 @@
             background: #4437c0;
         }
 
+        .auth-otp-panel {
+            padding: 19px;
+            border: 1px solid #e6e7f1;
+            border-radius: 13px;
+            background: #fafaff;
+        }
+
+        .auth-otp-panel[hidden],
+        .auth-step[hidden] {
+            display: none !important;
+        }
+
+        .auth-otp-intro {
+            margin: 0 0 16px;
+            color: #68738b;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        .auth-otp-field {
+            display: block;
+            margin-bottom: 12px;
+            color: #252d42;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .auth-otp-input {
+            display: block;
+            width: 100%;
+            height: 48px;
+            margin-top: 7px;
+            padding: 0 14px;
+            border: 1px solid #e1e4ee;
+            border-radius: 10px;
+            outline: none;
+            background: #fff;
+            color: #252d42;
+            font: 600 20px 'Inter', sans-serif;
+            letter-spacing: 8px;
+            text-align: center;
+        }
+
+        .auth-otp-input:focus {
+            border-color: #8d84ed;
+            box-shadow: 0 0 0 3px rgba(85, 72, 215, 0.11);
+        }
+
+        .auth-otp-status {
+            min-height: 18px;
+            margin: 12px 0 0;
+            color: #16805d;
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        .auth-otp-status.error {
+            color: #b42318;
+        }
+
+        .auth-otp-actions {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .auth-otp-resend {
+            padding: 8px 0;
+            border: 0;
+            background: transparent;
+            color: #5548d7;
+            cursor: pointer;
+            font: 600 12px 'Inter', sans-serif;
+        }
+
+        .auth-otp-resend:disabled {
+            color: #8992a8;
+            cursor: wait;
+        }
+
         .register-login-prompt {
             margin: 22px 0 0;
             color: #818ba2;
@@ -312,6 +394,8 @@
         .recovery-card {
             position: relative;
             width: min(100%, 428px);
+            max-height: calc(100vh - 32px);
+            overflow-y: auto;
             padding: 28px 25px 26px;
             border: 1px solid rgba(231, 232, 241, 0.8);
             border-radius: 17px;
@@ -416,6 +500,12 @@
             box-shadow: 0 0 0 3px rgba(85, 72, 215, 0.11);
         }
 
+        .recovery-field .auth-otp-input {
+            height: 43px;
+            padding: 0 12px;
+            font-size: 18px;
+        }
+
         .recovery-submit {
             width: 100%;
             min-height: 39px;
@@ -442,6 +532,10 @@
             color: #6255df;
             font-size: 12px;
             line-height: 1.5;
+        }
+
+        .recovery-status.error {
+            color: #b42318;
         }
 
         .recovery-back {
@@ -1719,6 +1813,7 @@
         </div>
 
         <form id="registerForm">
+            <div id="registerDetailsStep">
             <div class="register-fields">
 
                 <div class="register-field">
@@ -1779,7 +1874,22 @@
             <button class="register-submit" type="submit">
                 Đăng ký tài khoản
             </button>
+            </div>
         </form>
+
+        <section class="auth-otp-panel" id="registerOtpStep" hidden aria-labelledby="registerOtpTitle">
+            <h3 id="registerOtpTitle" style="margin:0 0 8px;font-size:16px;color:#252d42">Xác thực email</h3>
+            <p class="auth-otp-intro" id="registerOtpIntro">Mã xác thực gồm 6 chữ số đã được gửi đến email của bạn.</p>
+            <label class="auth-otp-field" for="registerOtpInput">Mã OTP
+                <input class="auth-otp-input" id="registerOtpInput" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="••••••" required>
+            </label>
+            <button class="register-submit" id="verifyRegisterOtp" type="button">Xác thực email</button>
+            <p class="auth-otp-status" id="registerOtpStatus" role="status" aria-live="polite"></p>
+            <div class="auth-otp-actions">
+                <span style="color:#8992a8;font-size:11px">Mã chỉ dùng một lần.</span>
+                <button class="auth-otp-resend" id="resendRegisterOtp" type="button">Gửi lại mã OTP</button>
+            </div>
+        </section>
 
         <p class="register-login-prompt">
             Đã có tài khoản?
@@ -1814,6 +1924,7 @@
             </p>
 
             <form id="recoveryForm">
+                <div class="auth-step" id="recoveryEmailStep">
 
                 <div class="recovery-field">
                     <label for="recoveryEmail">Email</label>
@@ -1834,6 +1945,24 @@
                 <button class="recovery-submit" type="submit">
                     Gửi yêu cầu khôi phục
                 </button>
+                </div>
+
+                <div class="auth-step" id="recoveryOtpStep" hidden>
+                    <label class="recovery-field auth-otp-field" for="recoveryOtpInput">Mã OTP
+                        <input class="auth-otp-input" id="recoveryOtpInput" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="••••••">
+                    </label>
+                    <label class="recovery-field auth-otp-field" for="newResetPassword">Mật khẩu mới
+                        <input class="auth-otp-input" id="newResetPassword" type="password" autocomplete="new-password" minlength="8" maxlength="72" placeholder="Tối thiểu 8 ký tự" style="font-size:14px;letter-spacing:normal;text-align:left">
+                    </label>
+                    <label class="recovery-field auth-otp-field" for="confirmResetPassword">Nhập lại mật khẩu mới
+                        <input class="auth-otp-input" id="confirmResetPassword" type="password" autocomplete="new-password" minlength="8" maxlength="72" placeholder="Nhập lại mật khẩu" style="font-size:14px;letter-spacing:normal;text-align:left">
+                    </label>
+                    <button class="recovery-submit" id="confirmPasswordReset" type="button">Xác nhận mật khẩu mới</button>
+                    <div class="auth-otp-actions">
+                        <span style="color:#8992a8;font-size:11px">OTP gồm 6 chữ số.</span>
+                        <button class="auth-otp-resend" id="resendRecoveryOtp" type="button">Gửi lại mã OTP</button>
+                    </div>
+                </div>
 
                 <p class="recovery-status" id="recoveryStatus" role="status" hidden>
                 </p>
@@ -2302,6 +2431,56 @@
 
             const recoveryEmail = document.getElementById("recoveryEmail");
             const recoveryStatus = document.getElementById("recoveryStatus");
+            const registerDetailsStep = document.getElementById("registerDetailsStep");
+            const registerOtpStep = document.getElementById("registerOtpStep");
+            const registerOtpInput = document.getElementById("registerOtpInput");
+            const registerOtpStatus = document.getElementById("registerOtpStatus");
+            const recoveryEmailStep = document.getElementById("recoveryEmailStep");
+            const recoveryOtpStep = document.getElementById("recoveryOtpStep");
+            const recoveryOtpInput = document.getElementById("recoveryOtpInput");
+            const newResetPassword = document.getElementById("newResetPassword");
+            const confirmResetPassword = document.getElementById("confirmResetPassword");
+            let registeredEmail = "";
+            let recoveryOtpRequested = false;
+            const otpCooldownTimers = new Map();
+
+            function setAuthStatus(element, message, isError) {
+                element.textContent = message || "";
+                element.hidden = !message;
+                element.classList.toggle("error", Boolean(isError));
+            }
+
+            function startOtpCooldown(button, seconds) {
+                const previousTimer = otpCooldownTimers.get(button);
+                if (previousTimer) clearInterval(previousTimer);
+                let remaining = Math.max(0, Number(seconds) || 0);
+                const idleLabel = "Gửi lại mã OTP";
+                if (remaining <= 0) {
+                    button.disabled = false;
+                    button.textContent = idleLabel;
+                    return;
+                }
+                button.disabled = true;
+                button.textContent = `Gửi lại sau ${remaining}s`;
+                const timer = setInterval(function () {
+                    remaining -= 1;
+                    if (remaining <= 0) {
+                        clearInterval(timer);
+                        otpCooldownTimers.delete(button);
+                        button.disabled = false;
+                        button.textContent = idleLabel;
+                    } else {
+                        button.textContent = `Gửi lại sau ${remaining}s`;
+                    }
+                }, 1000);
+                otpCooldownTimers.set(button, timer);
+            }
+
+            function showOtpRequestError(element, button, error) {
+                setAuthStatus(element, error.message || "Không thể gửi mã OTP. Vui lòng thử lại.", true);
+                const wait = Number((error.message || "").match(/(\d+)\s*giây/)?.[1]);
+                if (wait > 0) startOtpCooldown(button, wait);
+            }
 
             async function requestApi(path, options) {
                 const accessToken = localStorage.getItem("smartedu_access_token");
@@ -2324,7 +2503,9 @@
                             return error.field + ": " + error.message;
                         }).join("\n")
                         : "";
-                    throw new Error(fieldErrors || payload.message || "Không thể kết nối với máy chủ.");
+                    const error = new Error(fieldErrors || payload.message || "Không thể kết nối với máy chủ.");
+                    error.status = response.status;
+                    throw error;
                 }
 
                 return payload;
@@ -2378,10 +2559,12 @@
                 document.body.classList.add("login-modal-open");
                 document.body.style.overflow = "hidden";
 
-                recoveryStatus.hidden = true;
+                recoveryEmailStep.hidden = recoveryOtpRequested;
+                recoveryOtpStep.hidden = !recoveryOtpRequested;
+                setAuthStatus(recoveryStatus, "", false);
 
                 setTimeout(function () {
-                    recoveryEmail.focus();
+                    (recoveryOtpRequested ? recoveryOtpInput : recoveryEmail).focus();
                 }, 100);
             }
 
@@ -2454,26 +2637,80 @@
                         })
                     });
 
-                    const email = document.getElementById("registerEmail").value.trim();
-                    alert(response.message || "Đăng ký thành công. Hãy nhập OTP được gửi đến email.");
-                    closeAllPopups();
-
-                    const otp = prompt("Nhập mã OTP 6 số đã được gửi đến " + email + ":");
-                    if (!otp) {
-                        return;
-                    }
-
-                    const verification = await requestApi("/api/auth/verify-email", {
-                        method: "POST",
-                        body: JSON.stringify({ email: email, otp: otp.trim() })
-                    });
-                    alert(verification.message || "Xác minh email thành công. Bạn có thể đăng nhập.");
+                    registeredEmail = document.getElementById("registerEmail").value.trim();
+                    registerDetailsStep.hidden = true;
+                    registerOtpStep.hidden = false;
+                    registerOtpInput.value = "";
+                    document.getElementById("registerOtpIntro").textContent = `Mã xác thực đã được gửi đến ${registeredEmail}. Nhập mã 6 chữ số để kích hoạt tài khoản.`;
+                    setAuthStatus(registerOtpStatus, response.message || "Email xác thực đã được gửi. Hãy kiểm tra hộp thư đến và thư rác.", false);
+                    startOtpCooldown(document.getElementById("resendRegisterOtp"), response.data?.resendAfterSeconds || 60);
+                    registerOtpInput.focus();
                 } catch (error) {
-                    showApiError(error);
+                    if (!registerOtpStep.hidden) showOtpRequestError(registerOtpStatus, document.getElementById("resendRegisterOtp"), error);
+                    else showApiError(error);
                 } finally {
                     submitButton.disabled = false;
                     submitButton.textContent = "Đăng ký tài khoản";
                 }
+            });
+
+            document.getElementById("verifyRegisterOtp").addEventListener("click", async function () {
+                const button = this;
+                const otp = registerOtpInput.value.trim();
+                if (!/^\d{6}$/.test(otp)) {
+                    setAuthStatus(registerOtpStatus, "Mã OTP phải gồm đúng 6 chữ số.", true);
+                    registerOtpInput.focus();
+                    return;
+                }
+                button.disabled = true;
+                button.textContent = "Đang xác thực...";
+                try {
+                    const response = await requestApi("/api/auth/verify-email", {
+                        method: "POST",
+                        body: JSON.stringify({ email: registeredEmail, otp })
+                    });
+                    setAuthStatus(registerOtpStatus, response.message || "Email đã được xác thực. Bạn có thể đăng nhập.", false);
+                    button.textContent = "Đã xác thực";
+                    const resendButton = document.getElementById("resendRegisterOtp");
+                    const resendTimer = otpCooldownTimers.get(resendButton);
+                    if (resendTimer) clearInterval(resendTimer);
+                    otpCooldownTimers.delete(resendButton);
+                    resendButton.disabled = true;
+                    resendButton.textContent = "Email đã xác thực";
+                } catch (error) {
+                    setAuthStatus(registerOtpStatus, error.message || "Không thể xác thực mã OTP.", true);
+                } finally {
+                    if (button.textContent !== "Đã xác thực") {
+                        button.disabled = false;
+                        button.textContent = "Xác thực email";
+                    }
+                }
+            });
+
+            document.getElementById("resendRegisterOtp").addEventListener("click", async function () {
+                const button = this;
+                if (!registeredEmail || button.disabled) return;
+                button.disabled = true;
+                try {
+                    const response = await requestApi("/api/auth/resend-verification", {
+                        method: "POST",
+                        body: JSON.stringify({ email: registeredEmail })
+                    });
+                    setAuthStatus(registerOtpStatus, response.message || "Mã OTP mới đã được gửi đến email.", false);
+                    registerOtpInput.value = "";
+                    startOtpCooldown(button, response.data?.resendAfterSeconds || 60);
+                } catch (error) {
+                    showOtpRequestError(registerOtpStatus, button, error);
+                    if (!button.disabled) button.textContent = "Gửi lại mã OTP";
+                } finally {
+                    if (!otpCooldownTimers.has(button)) button.disabled = false;
+                }
+            });
+
+            [registerOtpInput, recoveryOtpInput].forEach(function (input) {
+                input.addEventListener("input", function () {
+                    this.value = this.value.replace(/\D/g, "").slice(0, 6);
+                });
             });
 
             confirmPassword.addEventListener("input", function () {
@@ -2517,29 +2754,78 @@
                         method: "POST",
                         body: JSON.stringify({ email: email })
                     });
-                    recoveryStatus.textContent = response.message || "Mã khôi phục đã được gửi đến email.";
-                    recoveryStatus.hidden = false;
-
-                    const token = prompt("Nhập mã khôi phục đã được gửi đến " + email + ":");
-                    if (!token) {
-                        return;
-                    }
-                    const password = prompt("Nhập mật khẩu mới (tối thiểu 8 ký tự):");
-                    if (!password) {
-                        return;
-                    }
-
-                    const resetResponse = await requestApi("/api/auth/reset-password", {
-                        method: "POST",
-                        body: JSON.stringify({ token: token.trim(), password: password })
-                    });
-                    alert(resetResponse.message || "Đổi mật khẩu thành công. Bạn có thể đăng nhập.");
-                    openLoginModal();
+                    recoveryOtpRequested = true;
+                    recoveryEmailStep.hidden = true;
+                    recoveryOtpStep.hidden = false;
+                    recoveryOtpInput.value = "";
+                    setAuthStatus(recoveryStatus, response.message || "Nếu email tồn tại, mã OTP đã được gửi. Hãy kiểm tra hộp thư đến và thư rác.", false);
+                    startOtpCooldown(document.getElementById("resendRecoveryOtp"), response.data?.resendAfterSeconds || 60);
+                    recoveryOtpInput.focus();
                 } catch (error) {
-                    showApiError(error);
+                    setAuthStatus(recoveryStatus, error.message || "Không thể gửi mã khôi phục.", true);
                 } finally {
                     submitButton.disabled = false;
                     submitButton.textContent = "Gửi yêu cầu khôi phục";
+                }
+            });
+
+            document.getElementById("resendRecoveryOtp").addEventListener("click", async function () {
+                const button = this;
+                if (button.disabled) return;
+                button.disabled = true;
+                try {
+                    const response = await requestApi("/api/auth/forgot-password", {
+                        method: "POST",
+                        body: JSON.stringify({ email: recoveryEmail.value.trim() })
+                    });
+                    setAuthStatus(recoveryStatus, response.message || "Nếu email tồn tại, mã OTP đã được gửi.", false);
+                    recoveryOtpInput.value = "";
+                    startOtpCooldown(button, response.data?.resendAfterSeconds || 60);
+                } catch (error) {
+                    showOtpRequestError(recoveryStatus, button, error);
+                    if (!button.disabled) button.textContent = "Gửi lại mã OTP";
+                } finally {
+                    if (!otpCooldownTimers.has(button)) button.disabled = false;
+                }
+            });
+
+            document.getElementById("confirmPasswordReset").addEventListener("click", async function () {
+                const otp = recoveryOtpInput.value.trim();
+                const password = newResetPassword.value;
+                if (!/^\d{6}$/.test(otp)) {
+                    setAuthStatus(recoveryStatus, "Mã OTP phải gồm đúng 6 chữ số.", true);
+                    recoveryOtpInput.focus();
+                    return;
+                }
+                if (password.length < 8 || password.length > 72) {
+                    setAuthStatus(recoveryStatus, "Mật khẩu mới cần có từ 8 đến 72 ký tự.", true);
+                    newResetPassword.focus();
+                    return;
+                }
+                if (password !== confirmResetPassword.value) {
+                    setAuthStatus(recoveryStatus, "Mật khẩu xác nhận không khớp.", true);
+                    confirmResetPassword.focus();
+                    return;
+                }
+                const button = this;
+                button.disabled = true;
+                button.textContent = "Đang cập nhật...";
+                try {
+                    const response = await requestApi("/api/auth/reset-password", {
+                        method: "POST",
+                        body: JSON.stringify({ email: recoveryEmail.value.trim(), otp, password })
+                    });
+                    setAuthStatus(recoveryStatus, response.message || "Đặt lại mật khẩu thành công. Bạn có thể đăng nhập.", false);
+                    button.textContent = "Đã cập nhật mật khẩu";
+                    newResetPassword.value = "";
+                    confirmResetPassword.value = "";
+                } catch (error) {
+                    setAuthStatus(recoveryStatus, error.message || "Không thể xác thực mã OTP.", true);
+                } finally {
+                    if (button.textContent !== "Đã cập nhật mật khẩu") {
+                        button.disabled = false;
+                        button.textContent = "Xác nhận mật khẩu mới";
+                    }
                 }
             });
 

@@ -1,10 +1,13 @@
 package com.smartedu.modules.authentication.dto.request;
 
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public record ResetPasswordRequest(
-        @NotBlank String token,
+        @NotBlank @Email @Size(max = 255) String email,
+        @NotBlank @Pattern(regexp = "\\d{6}", message = "OTP phải có đúng 6 chữ số") String otp,
         @NotBlank @Size(min = 8, max = 72) String password
 ) {
 }
