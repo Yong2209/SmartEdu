@@ -18,9 +18,13 @@ import com.smartedu.modules.academic_management.entity.SectionMeeting;
 import com.smartedu.modules.academic_management.entity.Semester;
 import com.smartedu.modules.academic_management.repository.CourseRepository;
 import com.smartedu.modules.academic_management.repository.CourseSectionRepository;
+import com.smartedu.modules.academic_management.repository.CoursePrerequisiteRepository;
 import com.smartedu.modules.academic_management.repository.RoomRepository;
 import com.smartedu.modules.academic_management.repository.SemesterRepository;
 import com.smartedu.modules.system_monitoring.service.ActivityLogWriter;
+import com.smartedu.modules.course_registration.repository.RegistrationPlanCourseRepository;
+import com.smartedu.modules.course_registration.repository.StudentCourseRecordRepository;
+import com.smartedu.modules.schedule_management.repository.ScheduleOptionSectionRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -31,6 +35,10 @@ public class AdminAcademicService {
     private final AcademicCatalogService catalogService;
     private final CourseRepository courseRepository;
     private final CourseSectionRepository sectionRepository;
+    private final CoursePrerequisiteRepository prerequisiteRepository;
+    private final StudentCourseRecordRepository academicRecordRepository;
+    private final RegistrationPlanCourseRepository planCourseRepository;
+    private final ScheduleOptionSectionRepository scheduleOptionSectionRepository;
     private final SemesterRepository semesterRepository;
     private final RoomRepository roomRepository;
     private final AdminAccessGuard adminAccessGuard;
@@ -109,6 +117,23 @@ public class AdminAcademicService {
     }
 
     @Transactional
+    public void deleteCourse(Long courseId) {
+        adminAccessGuard.requireAdmin();
+        Course course = getCourse(courseId);
+        if (sectionRepository.existsByCourseId(courseId)
+                || academicRecordRepository.existsByCourseId(courseId)
+                || planCourseRepository.existsByCourseId(courseId)
+                || prerequisiteRepository.existsByCourseIdOrPrerequisiteCourseId(courseId, courseId)) {
+            throw new BusinessException(
+                    "Không thể xóa học phần đang được lớp, bảng điểm, kế hoạch hoặc điều kiện tiên quyết tham chiếu. Hãy ngừng hoạt động học phần nếu cần ẩn khỏi danh mục.",
+                    HttpStatus.CONFLICT);
+        }
+        activityLogWriter.record("ADMIN_COURSE_DELETED", "COURSE", courseId,
+                Map.of("courseCode", course.getCourseCode(), "courseName", course.getCourseName()));
+        courseRepository.delete(course);
+    }
+
+    @Transactional
     public AcademicDtos.CourseSectionDto createSection(AcademicDtos.CourseSectionAdminRequest request) {
         adminAccessGuard.requireAdmin();
         validateSection(request, 0);
@@ -164,6 +189,22 @@ public class AdminAcademicService {
         activityLogWriter.record("ADMIN_SECTION_UPDATED", "COURSE_SECTION", saved.getId(),
                 Map.of("sectionCode", saved.getSectionCode(), "courseId", saved.getCourse().getId()));
         return catalogService.toSectionDto(saved);
+    }
+
+    @Transactional
+    public void deleteSection(Long sectionId) {
+        adminAccessGuard.requireAdmin();
+        CourseSection section = sectionRepository.findById(sectionId)
+                .orElseThrow(() -> new BusinessException("Không tìm thấy lớp học phần.", HttpStatus.NOT_FOUND));
+        if (section.getCurrentEnrollment() > 0) {
+            throw new BusinessException("Không thể xóa lớp đã có sinh viên đăng ký.", HttpStatus.CONFLICT);
+        }
+        if (scheduleOptionSectionRepository.existsByCourseSectionId(sectionId)) {
+            throw new BusinessException("Không thể xóa lớp đã được dùng trong phương án thời khóa biểu.", HttpStatus.CONFLICT);
+        }
+        activityLogWriter.record("ADMIN_SECTION_DELETED", "COURSE_SECTION", sectionId,
+                Map.of("sectionCode", section.getSectionCode(), "courseCode", section.getCourse().getCourseCode()));
+        sectionRepository.delete(section);
     }
 
     private void validateSection(AcademicDtos.CourseSectionAdminRequest request, int currentEnrollment) {

@@ -274,6 +274,12 @@ a{text-decoration:none;color:inherit}
 .search-input-wrap input::placeholder{color:#9aa2b6}
 .search-input-wrap input:focus{border-color:#8d84ed;box-shadow:0 0 0 3px rgba(85,72,215,.1)}
 .filter-bar .spacer{flex:1}
+@media(max-width:1100px){
+  #courseFilterBar{flex-wrap:wrap}
+  #courseFilterBar .spacer{display:none}
+  #courseFilterBar .search-input-wrap{flex:1 1 220px}
+  #sectionExcelActions{flex-wrap:wrap}
+}
 
 .select-sm{
   height:40px;padding:0 14px;border:1px solid #e1e4ee;border-radius:10px;
@@ -776,7 +782,7 @@ table.data-table tbody tr:hover{background:#fcfcff}
         <div class="kpi-grid">
           <div class="kpi-card">
             <div class="kpi-ic ic-blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
-            <div><div class="kpi-val" id="overviewActiveUsers">—</div><div class="kpi-label">Tài khoản hoạt động</div><div class="kpi-sub">Từ cơ sở dữ liệu</div></div>
+            <div><div class="kpi-val" id="overviewTotalUsers">—</div><div class="kpi-label">Tổng tài khoản</div><div class="kpi-sub" id="overviewUsersSub">Từ cơ sở dữ liệu</div></div>
           </div>
           <div class="kpi-card">
             <div class="kpi-ic ic-purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m2 9 10-5 10 5-10 5-10-5Z"/><path d="M6 11v5c3 3 9 3 12 0v-5"/></svg></div>
@@ -788,7 +794,7 @@ table.data-table tbody tr:hover{background:#fcfcff}
           </div>
           <div class="kpi-card">
             <div class="kpi-ic ic-amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></div>
-            <div><div class="kpi-val" id="overviewPendingUsers">—</div><div class="kpi-label">Tài khoản chờ xác thực</div><div class="kpi-sub">Từ cơ sở dữ liệu</div></div>
+            <div><div class="kpi-val" id="overviewStudentUsers">—</div><div class="kpi-label">Tài khoản sinh viên</div><div class="kpi-sub" id="overviewStudentSub">Từ cơ sở dữ liệu</div></div>
           </div>
         </div>
 
@@ -914,7 +920,7 @@ table.data-table tbody tr:hover{background:#fcfcff}
           </div>
           <button class="btn-primary" type="button" id="openExcelModalBtn">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 14v6h14v-6"/></svg>
-            Nhập dữ liệu Excel
+            Nhập học phần Excel
           </button>
         </div>
 
@@ -927,7 +933,7 @@ table.data-table tbody tr:hover{background:#fcfcff}
           </button>
         </div>
 
-        <div class="filter-bar">
+        <div class="filter-bar" id="courseFilterBar">
           <span class="filter-label">Học kỳ</span>
           <select class="select-sm" id="courseSemesterFilter">
             <option value="">Tất cả học kỳ</option>
@@ -940,9 +946,19 @@ table.data-table tbody tr:hover{background:#fcfcff}
 
           <div class="spacer"></div>
 
+          <div class="toolbar-actions" id="sectionExcelActions" style="display:none;align-items:center;gap:8px">
+            <button class="btn-primary" type="button" id="openSectionExcelModalBtn" style="height:42px;padding:0 15px">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 14v6h14v-6"/></svg>
+              Nhập lớp Excel
+            </button>
+            <button class="btn-outline" type="button" id="downloadSectionsTemplateBtn" style="height:42px;padding:0 15px">
+              Tải Excel mẫu
+            </button>
+          </div>
+
           <button class="btn-outline" type="button" id="openManualCourseBtn">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-            Thêm thủ công
+            Thêm học phần
           </button>
         </div>
 
@@ -1237,7 +1253,7 @@ table.data-table tbody tr:hover{background:#fcfcff}
                     <span>Định dạng tệp Excel chuẩn khi nhập lớp học phần?</span>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
                   </button>
-                  <div class="faq-a">Tệp Excel (.xlsx, .xls, .csv) xuất từ Phòng Đào tạo cần có đủ 6 cột: <strong>Mã lớp, Thứ, Tiết, Phòng, Giảng viên, Sĩ số</strong> ở dòng tiêu đề đầu tiên.</div>
+                  <div class="faq-a">Tại mục Lớp học phần, hãy tải Excel mẫu và giữ nguyên 10 cột: <strong>Mã học kỳ, Mã học phần, Mã lớp, Giảng viên, Sức chứa, Trạng thái, Thứ, Tiết bắt đầu, Tiết kết thúc, Mã phòng</strong>. Hệ thống nhận tệp .xlsx hoặc .xls và báo lỗi riêng theo từng dòng.</div>
                 </div>
 
                 <div class="faq-item">
@@ -1325,6 +1341,18 @@ table.data-table tbody tr:hover{background:#fcfcff}
   </div>
 </div>
 
+<div class="overlay" id="accountDetailModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="accountDetailTitle">
+    <div class="modal-head">
+      <div class="modal-eyebrow">SMARTEDU</div>
+      <h2 class="modal-title" id="accountDetailTitle">Chi tiết tài khoản</h2>
+      <button class="modal-close" type="button" onclick="closeModal('accountDetailModal')">&times;</button>
+    </div>
+    <div id="accountDetailContent" style="padding:0 24px 18px"></div>
+    <div class="modal-actions"><button class="btn-cancel" type="button" onclick="closeModal('accountDetailModal')">Đóng</button></div>
+  </div>
+</div>
+
 <!-- ============ MODAL 2: NHẬP DỮ LIỆU EXCEL ============ -->
 <div class="overlay" id="excelModal">
   <div class="modal" role="dialog" aria-modal="true">
@@ -1342,6 +1370,25 @@ table.data-table tbody tr:hover{background:#fcfcff}
       </div>
       <div class="excel-picked" id="excelPickedInfo"><span id="excelFileName">Danh_sach_lop_HK2.xlsx</span><button type="button" id="clearExcelFile" title="Xóa tệp">&times;</button></div>
       <div class="modal-actions"><button class="btn-cancel" type="button" onclick="closeModal('excelModal')">Hủy</button><button class="btn-submit" type="submit">Kiểm tra và nhập</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="overlay" id="sectionExcelModal">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <div class="modal-eyebrow">SMARTEDU</div>
+      <h2 class="modal-title">Nhập lớp học phần từ Excel</h2>
+      <button class="modal-close" type="button" onclick="closeModal('sectionExcelModal')">&times;</button>
+    </div>
+    <form id="sectionExcelImportForm">
+      <div class="form-group">
+        <label for="sectionExcelFileInput">Chọn tệp Excel (.xlsx hoặc .xls)</label>
+        <input type="file" id="sectionExcelFileInput" accept=".xlsx,.xls" required>
+        <small style="display:block;color:#8992a8;margin-top:8px">Dùng nút “Tải Excel mẫu” để lấy đúng thứ tự cột. Mã học kỳ, học phần và phòng phải có trong hệ thống.</small>
+      </div>
+      <div id="sectionExcelResults" style="display:none;max-height:220px;overflow:auto;padding:12px;border-radius:10px;background:#f7f7fc;font-size:12px;line-height:1.6"></div>
+      <div class="modal-actions"><button class="btn-cancel" type="button" onclick="closeModal('sectionExcelModal')">Đóng</button><button class="btn-submit" type="submit" id="sectionExcelSubmitBtn">Kiểm tra và nhập</button></div>
     </form>
   </div>
 </div>
@@ -1369,6 +1416,7 @@ table.data-table tbody tr:hover{background:#fcfcff}
           <div class="form-group"><label for="mClassCode">Mã lớp</label><input type="text" id="mClassCode" placeholder="VD: CS 44701"></div>
           <div class="form-group"><label for="mClassCourse">Học phần</label><select id="mClassCourse"></select></div>
         </div>
+        <div class="form-group"><label for="mClassSemester">Học kỳ</label><select id="mClassSemester" required></select></div>
         <div class="form-row-2">
           <div class="form-group"><label for="mClassWeekday">Thứ</label><select id="mClassWeekday"><option value="2">Thứ 2</option><option value="3">Thứ 3</option><option value="4">Thứ 4</option><option value="5">Thứ 5</option><option value="6">Thứ 6</option><option value="7">Thứ 7</option><option value="1">Chủ nhật</option></select></div>
           <div class="form-group"><label for="mClassRoom">Phòng học</label><select id="mClassRoom"><option value="">Chưa xếp phòng</option></select></div>
@@ -1382,7 +1430,7 @@ table.data-table tbody tr:hover{background:#fcfcff}
           <div class="form-group"><label for="mClassStatus">Trạng thái lớp</label><select id="mClassStatus"><option value="OPEN">Đang mở</option><option value="CLOSED">Đã đóng</option><option value="CANCELLED">Đã hủy</option></select></div>
         </div>
         <div class="form-row-2">
-          <div class="form-group"><label for="mClassEnrollment">Sĩ số hiện tại</label><input type="number" id="mClassEnrollment" min="0" value="0" readonly></div>
+          <div class="form-group"><label for="mClassEnrollment">Sĩ số hiện tại</label><input type="number" id="mClassEnrollment" min="0" value="0" readonly><small style="display:block;color:#8992a8;margin-top:6px">Sĩ số được cập nhật theo đăng ký của sinh viên.</small></div>
           <div class="form-group"><label for="mClassCapacity">Sức chứa tối đa</label><input type="number" id="mClassCapacity" min="1" value="45" required></div>
         </div>
       </div>

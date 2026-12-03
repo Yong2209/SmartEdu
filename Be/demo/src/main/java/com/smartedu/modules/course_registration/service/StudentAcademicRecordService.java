@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -145,6 +146,7 @@ public class StudentAcademicRecordService {
 
         List<ImportRowErrorDto> errors = new ArrayList<>();
         List<AcademicRecordResponse> savedRecords = new ArrayList<>();
+        Set<String> seenCourseCodes = new HashSet<>();
 
         for (RawParsedRow raw : rawRows) {
             String code = validationService.getField(raw.values(), "course_code", "coursecode", "mahocphan", "ma_hoc_phan", "code");
@@ -155,6 +157,12 @@ public class StudentAcademicRecordService {
 
             if (code == null) {
                 errors.add(err(raw.rowNumber(), "course_code", "REQUIRED_FIELD", "Thiếu mã học phần.", rowJson));
+                continue;
+            }
+            String normalizedCode = code.trim().toUpperCase(Locale.ROOT);
+            if (!seenCourseCodes.add(normalizedCode)) {
+                errors.add(err(raw.rowNumber(), "course_code", "DUPLICATE_COURSE",
+                        "Mã học phần '" + code.trim() + "' bị trùng lặp trong bảng điểm.", rowJson));
                 continue;
             }
             Course course = courseRepository.findByCourseCodeIgnoreCase(code).orElse(null);
@@ -201,9 +209,15 @@ public class StudentAcademicRecordService {
                 }
             }
 
-            Semester rowSemester = semCode != null
-                    ? semesterRepository.findBySemesterCodeIgnoreCase(semCode).orElse(null)
-                    : (semesterId != null ? defaultSemester : null);
+            Semester rowSemester = defaultSemester;
+            if (semCode != null) {
+                rowSemester = semesterRepository.findBySemesterCodeIgnoreCase(semCode).orElse(null);
+                if (rowSemester == null) {
+                    errors.add(err(raw.rowNumber(), "semester_code", "SEMESTER_NOT_FOUND",
+                            "Không tìm thấy học kỳ '" + semCode + "'.", rowJson));
+                    continue;
+                }
+            }
 
             StudentCourseRecord saved = upsertSingleRecord(user, course, rowSemester, imp, grade, resolvedStatus);
             savedRecords.add(toRecordResponse(saved));

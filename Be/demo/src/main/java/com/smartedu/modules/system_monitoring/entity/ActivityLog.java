@@ -51,6 +51,6 @@ public class ActivityLog {
     @Column(name = "ip_address", length = 100)
     private String ipAddress;
 
-    @Column(name = "created_at")
+    @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private LocalDateTime createdAt;
 }

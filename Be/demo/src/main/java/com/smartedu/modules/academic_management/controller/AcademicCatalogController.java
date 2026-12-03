@@ -44,6 +44,6 @@ public class AcademicCatalogController {
     public ApiResponse<List<CourseSectionDto>> getSectionsInSemester(
             @PathVariable Long semesterId,
             @RequestParam(required = false) Long courseId) {
-        return ApiResponse.success(academicCatalogService.getSectionsInSemester(semesterId, courseId));
+        return ApiResponse.success(academicCatalogService.getAvailableSectionsInSemester(semesterId, courseId));
     }
 }

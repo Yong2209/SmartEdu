@@ -11,4 +11,5 @@ public interface StudentCourseRecordRepository extends JpaRepository<StudentCour
     List<StudentCourseRecord> findByUserIdOrderByCompletedAtDescIdDesc(Long userId);
     List<StudentCourseRecord> findByUserIdAndResultStatusIgnoreCase(Long userId, String resultStatus);
     Optional<StudentCourseRecord> findByUserIdAndCourseId(Long userId, Long courseId);
+    boolean existsByCourseId(Long courseId);
 }

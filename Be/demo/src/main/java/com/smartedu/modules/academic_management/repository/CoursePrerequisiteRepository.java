@@ -15,6 +15,13 @@ public interface CoursePrerequisiteRepository extends JpaRepository<CoursePrereq
         Long prerequisiteCourseId
     );
 
+    boolean existsByCourseIdAndPrerequisiteCourseIdAndIdNot(
+            Long courseId,
+            Long prerequisiteCourseId,
+            Long id);
+
+    boolean existsByCourseIdOrPrerequisiteCourseId(Long courseId, Long prerequisiteCourseId);
+
     void deleteByCourseIdAndPrerequisiteCourseId(
             Long courseId,
             Long prerequisiteCourseId

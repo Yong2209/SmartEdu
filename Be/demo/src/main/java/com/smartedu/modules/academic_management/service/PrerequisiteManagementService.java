@@ -72,6 +72,41 @@ public class PrerequisiteManagementService {
         return toResponse(saved);
     }
 
+    @Transactional
+    public PrerequisiteDtos.PrerequisiteResponse update(
+            Long relationId,
+            PrerequisiteDtos.CreateRequest request
+    ) {
+        var actor = adminAccessGuard.requireAdmin();
+        CoursePrerequisite relation = prerequisiteRepository.findById(relationId)
+                .orElseThrow(() -> new BusinessException("Không tìm thấy điều kiện tiên quyết.", HttpStatus.NOT_FOUND));
+        if (request.courseId().equals(request.prerequisiteCourseId())) {
+            throw new BusinessException("Một học phần không thể là điều kiện tiên quyết của chính nó.", HttpStatus.BAD_REQUEST);
+        }
+
+        Course course = getCourse(request.courseId());
+        Course prerequisite = getCourse(request.prerequisiteCourseId());
+        if (prerequisiteRepository.existsByCourseIdAndPrerequisiteCourseIdAndIdNot(
+                course.getId(), prerequisite.getId(), relationId)) {
+            throw new BusinessException("Điều kiện tiên quyết đã tồn tại.", HttpStatus.CONFLICT);
+        }
+        if (wouldCreateCycle(course.getId(), prerequisite.getId(), relationId)) {
+            throw new BusinessException("Không thể thêm điều kiện này vì sẽ tạo chu trình tiên quyết.", HttpStatus.BAD_REQUEST);
+        }
+
+        Long previousCourseId = relation.getCourse().getId();
+        Long previousPrerequisiteId = relation.getPrerequisiteCourse().getId();
+        relation.setCourse(course);
+        relation.setPrerequisiteCourse(prerequisite);
+        CoursePrerequisite saved = prerequisiteRepository.save(relation);
+        activityLogWriter.record(actor, "ADMIN_PREREQUISITE_UPDATED", "COURSE_PREREQUISITE", saved.getId(),
+                java.util.Map.of("fromCourseId", previousCourseId,
+                        "fromPrerequisiteCourseId", previousPrerequisiteId,
+                        "courseId", course.getId(),
+                        "prerequisiteCourseId", prerequisite.getId()));
+        return toResponse(saved);
+    }
+
     @Transactional(readOnly = true)
     public List<PrerequisiteDtos.PrerequisiteResponse> getAll() {
         adminAccessGuard.requireAdmin();
@@ -116,19 +151,29 @@ public class PrerequisiteManagementService {
             Long courseId,
             Long prerequisiteCourseId
     ) {
+        return wouldCreateCycle(courseId, prerequisiteCourseId, null);
+    }
+
+    private boolean wouldCreateCycle(
+            Long courseId,
+            Long prerequisiteCourseId,
+            Long ignoredRelationId
+    ) {
         // Nếu prerequisite đã phụ thuộc trực tiếp hoặc gián tiếp vào course,
         // thêm course -> prerequisite sẽ tạo chu trình.
         return canReach(
                 prerequisiteCourseId,
                 courseId,
-                new HashSet<>()
+                new HashSet<>(),
+                ignoredRelationId
         );
     }
 
     private boolean canReach(
             Long currentCourseId,
             Long targetCourseId,
-            Set<Long> visited
+            Set<Long> visited,
+            Long ignoredRelationId
     ) {
         if (currentCourseId.equals(targetCourseId)) {
             return true;
@@ -142,10 +187,14 @@ public class PrerequisiteManagementService {
                 prerequisiteRepository.findByCourseId(currentCourseId);
 
         for (CoursePrerequisite edge : edges) {
+            if (ignoredRelationId != null && ignoredRelationId.equals(edge.getId())) {
+                continue;
+            }
             if (canReach(
                     edge.getPrerequisiteCourse().getId(),
                     targetCourseId,
-                    visited
+                    visited,
+                    ignoredRelationId
             )) {
                 return true;
             }

@@ -26,6 +26,7 @@ import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 import com.smartedu.common.exception.BusinessException;
 import com.smartedu.common.exception.GlobalExceptionHandler;
 import com.smartedu.common.security.CurrentUserResolver;
+import com.smartedu.common.security.StudentAccessGuard;
 import com.smartedu.modules.academic_management.controller.AcademicCatalogController;
 import com.smartedu.modules.academic_management.dto.AcademicDtos.SemesterDto;
 import com.smartedu.modules.academic_management.service.AcademicCatalogService;
@@ -76,7 +77,7 @@ class ControllerSecurityAndValidationWebTest {
                         new AcademicCatalogController(academicCatalogService),
                         new CourseImportController(courseImportService, currentUserResolver),
                         new RegistrationPlanController(registrationPlanService, currentUserResolver),
-                        new StudentAcademicRecordController(studentAcademicRecordService, currentUserResolver),
+                        new StudentAcademicRecordController(studentAcademicRecordService, currentUserResolver, new StudentAccessGuard()),
                         new RegistrationPreferenceController(registrationPreferenceService, currentUserResolver),
                         new RegistrationCheckController(registrationCheckService, currentUserResolver))
                 .setControllerAdvice(new GlobalExceptionHandler())

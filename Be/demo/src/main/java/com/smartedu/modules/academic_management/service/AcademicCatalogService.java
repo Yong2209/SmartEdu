@@ -81,6 +81,17 @@ public class AcademicCatalogService {
         return sections.stream().map(this::toSectionDto).toList();
     }
 
+    @Transactional(readOnly = true)
+    public List<CourseSectionDto> getAvailableSectionsInSemester(Long semesterId, Long courseId) {
+        if (!semesterRepository.existsById(semesterId)) {
+            throw new BusinessException("Không tìm thấy học kỳ.", HttpStatus.NOT_FOUND);
+        }
+        List<CourseSection> sections = courseId != null
+                ? courseSectionRepository.findAvailableBySemesterIdAndCourseId(semesterId, courseId)
+                : courseSectionRepository.findAvailableBySemesterId(semesterId);
+        return sections.stream().map(this::toSectionDto).toList();
+    }
+
     private List<CourseDto> enrichCourses(List<Course> courses, Long semesterId) {
         if (courses.isEmpty()) {
             return List.of();
@@ -98,6 +109,7 @@ public class AcademicCatalogService {
         Map<Long, Long> sectionCounts = semesterId != null
                 ? courseSectionRepository.findBySemesterIdOrderBySectionCodeAsc(semesterId).stream()
                         .filter(s -> "OPEN".equalsIgnoreCase(s.getSectionStatus()))
+                        .filter(s -> s.getCurrentEnrollment() < s.getMaxCapacity())
                         .collect(Collectors.groupingBy(s -> s.getCourse().getId(), Collectors.counting()))
                 : Map.of();
 

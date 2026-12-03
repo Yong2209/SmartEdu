@@ -1,16 +1,25 @@
 document.addEventListener("DOMContentLoaded", () => {
   const $ = (id) => document.getElementById(id);
   const API = window.SMARTEDU_API_BASE_URL || "http://localhost:8080";
-  const days = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"];
+  const days = ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"];
   const colors = ["ev-blue", "ev-purple", "ev-green", "ev-teal", "ev-amber", "ev-pink"];
   let semesters = [];
   let semester = null;
   let courses = [];
+  let allCatalogCourses = [];
   let catalogSections = [];
   let selectedCourseIds = new Set();
+  let expandedCatalogCourseIds = new Set();
   let planId = null;
   let passedRecords = [];
+  let academicRecords = [];
+  let transcriptImportErrors = [];
+  let editingAcademicRecordId = null;
+  let prerequisiteCheckRequest = 0;
   let prerequisiteCheck = null;
+  let prerequisiteCheckError = "";
+  let planSettingsLoaded = false;
+  let currentStep = 1;
   let options = [];
   let activeOptionId = null;
   let weeklySchedule = null;
@@ -193,8 +202,8 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function formatMeetingTime(meeting) {
-    const start = meeting.startTime || periodToTime(meeting.startPeriod);
-    const end = meeting.endTime || periodToTime(meeting.endPeriod, true);
+    const start = meeting.startTime ? String(meeting.startTime).slice(0, 5) : periodToTime(meeting.startPeriod);
+    const end = meeting.endTime ? String(meeting.endTime).slice(0, 5) : periodToTime(meeting.endPeriod, true);
     return `${start}–${end} · tiết ${meeting.startPeriod}–${meeting.endPeriod}`;
   }
 
@@ -489,11 +498,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function parseWeekday(value) {
     const text = normalizeHeader(value);
-    if (/^(cn|chunhat|sunday|sun)$/.test(text)) return 7;
+    if (/^(cn|chunhat|sunday|sun)$/.test(text)) return 1;
     const vietnameseDay = text.match(/thu([2-7])/);
-    if (vietnameseDay) return Number(vietnameseDay[1]) - 1;
+    if (vietnameseDay) return Number(vietnameseDay[1]);
     const shortDay = text.match(/^t([2-7])$/);
-    if (shortDay) return Number(shortDay[1]) - 1;
+    if (shortDay) return Number(shortDay[1]);
     const numericDay = text.match(/^([1-7])$/);
     return numericDay ? Number(numericDay[1]) : NaN;
   }
@@ -603,15 +612,35 @@ document.addEventListener("DOMContentLoaded", () => {
     const query = $("schCourseSearch").value.trim().toLocaleLowerCase("vi");
     const filtered = courses.filter(course => `${course.courseCode} ${course.courseName}`.toLocaleLowerCase("vi").includes(query));
     $("schCourseList").innerHTML = filtered.length ? filtered.map(course => {
-      const available = catalogSections.filter(section => section.courseId === course.id
-        && section.sectionStatus === "OPEN" && section.currentEnrollment < section.maxCapacity).length;
+      const availableSections = catalogSections.filter(section => Number(section.courseId) === Number(course.id)
+        && section.sectionStatus === "OPEN" && Number(section.currentEnrollment) < Number(section.maxCapacity));
+      const available = availableSections.length;
       const selected = selectedCourseIds.has(course.id);
-      return `<label class="c-row ${selected ? "picked" : ""}" data-id="${course.id}">
-        <input type="checkbox" class="c-chk" ${selected ? "checked" : ""} ${available === 0 ? "disabled" : ""}>
-        <span class="c-bar" style="background:var(--primary)"></span>
-        <div class="c-info"><b>${esc(course.courseName)}</b><small>${esc(course.courseCode)} · ${available} lớp còn chỗ</small></div>
-        <span class="c-cr">${esc(course.credits)} tín chỉ</span>
-      </label>`;
+      const expanded = expandedCatalogCourseIds.has(Number(course.id));
+      const sectionListId = `catalog-sections-${Number(course.id)}`;
+      const sectionRows = availableSections.map(section => {
+        const meetings = (section.meetings || []).map(meeting => {
+          const room = [meeting.roomCode, meeting.roomName, meeting.campusName].filter(Boolean).join(" · ");
+          return `<div class="catalog-meeting"><span>${esc(weekDayLabel(meeting.weekday))} · ${esc(formatMeetingTime(meeting))}</span><span>${esc(room || "Chưa phân phòng")}</span></div>`;
+        }).join("") || `<div class="catalog-meeting"><span>Chưa xếp lịch</span><span>Chưa phân phòng</span></div>`;
+        const remaining = Math.max(0, Number(section.maxCapacity || 0) - Number(section.currentEnrollment || 0));
+        return `<div class="catalog-section-card">
+          <div class="catalog-section-main"><b>${esc(section.sectionCode)}</b><span>${esc(section.instructorName || "Chưa phân công giảng viên")}</span></div>
+          <div class="catalog-section-meta">${meetings}<span class="catalog-section-seats">Còn ${remaining}/${esc(section.maxCapacity)} chỗ</span></div>
+        </div>`;
+      }).join("");
+      return `<div class="catalog-course-item ${selected ? "picked" : ""}">
+        <label class="c-row ${selected ? "picked" : ""}" data-id="${course.id}">
+          <input type="checkbox" class="c-chk" ${selected ? "checked" : ""} ${available === 0 ? "disabled" : ""} aria-label="Chọn ${esc(course.courseCode)}">
+          <span class="c-bar" style="background:var(--primary)"></span>
+          <span class="c-info"><b>${esc(course.courseName)}</b><small>${esc(course.courseCode)} · ${available} lớp còn chỗ</small></span>
+          <span class="c-cr">${esc(course.credits)} tín chỉ</span>
+        </label>
+        <button type="button" class="catalog-section-toggle" data-toggle-course-sections="${Number(course.id)}" aria-expanded="${expanded}" aria-controls="${sectionListId}">
+          ${expanded ? "Ẩn danh sách lớp" : `Xem danh sách lớp (${available})`} <span aria-hidden="true">${expanded ? "⌃" : "⌄"}</span>
+        </button>
+        <div class="catalog-section-list" id="${sectionListId}" ${expanded ? "" : "hidden"}>${sectionRows || `<div class="empty-state">Học phần này hiện chưa có lớp còn chỗ.</div>`}</div>
+      </div>`;
     }).join("") : `<div class="empty-state">${courses.length ? "Không tìm thấy học phần phù hợp." : "Học kỳ này chưa có học phần mở."}</div>`;
 
     renderManualCourses();
@@ -629,24 +658,48 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function renderDoneCourses() {
-    const recordsHtml = passedRecords.length ? passedRecords.map(record => `
-      <div class="done-item"><span class="done-ic">✓</span><b>${esc(record.courseName || record.courseCode)}</b>
-      <span class="code">${esc(record.courseCode)}</span><span class="grade">${esc(record.grade == null ? "Đạt" : record.grade)}</span></div>
-    `).join("") : `<div class="empty-state">Chưa có học phần đạt nào trong bảng điểm tài khoản.</div>`;
+    const editingRecord = academicRecords.find(record => Number(record.recordId) === Number(editingAcademicRecordId));
+    const courseOptions = [...allCatalogCourses];
+    academicRecords.forEach(record => {
+      if (!courseOptions.some(course => Number(course.id) === Number(record.courseId))) {
+        courseOptions.push({ id: record.courseId, courseCode: record.courseCode, courseName: record.courseName });
+      }
+    });
+    courseOptions.sort((left, right) => String(left.courseCode).localeCompare(String(right.courseCode)));
+    const courseOptionsHtml = courseOptions.map(course => `<option value="${course.id}" ${Number(editingRecord?.courseId) === Number(course.id) ? "selected" : ""}>${esc(course.courseCode)} · ${esc(course.courseName)}</option>`).join("");
+    const recordsHtml = academicRecords.length ? academicRecords.map(record => `
+      <div class="done-item"><span class="done-ic">${record.resultStatus === "PASSED" ? "✓" : "!"}</span><b>${esc(record.courseName || record.courseCode)}</b>
+      <span class="code">${esc(record.courseCode)}</span><span class="grade">${record.resultStatus === "PASSED" ? "Đạt" : "Chưa đạt"}${record.grade == null ? "" : ` · ${esc(record.grade)}`}</span>
+      <button type="button" class="btn-outline" data-edit-record="${Number(record.recordId)}">Sửa</button><button type="button" class="btn-danger-soft" data-delete-record="${Number(record.recordId)}">Xóa</button></div>
+    `).join("") : `<div class="empty-state">Chưa có kết quả học tập được lưu.</div>`;
     const eligible = prerequisiteCheck && prerequisiteCheck.eligibleCourses || [];
     const issues = prerequisiteCheck && prerequisiteCheck.ineligibleCourses || [];
     const eligibleHtml = eligible.map(course => `
       <div class="done-item"><span class="done-ic">✓</span><b>${esc(course.courseCode)} · ${esc(course.courseName)}</b><span class="grade">Đủ điều kiện</span></div>
     `).join("");
-    const issuesHtml = issues.map(course => `
-      <div class="tg-row" style="align-items:flex-start"><div class="tg-info"><b>${esc(course.courseCode)} · ${esc(course.courseName)}</b><small style="color:#b42318">${esc(course.reason)}</small></div></div>
-    `).join("");
-    $("doneCourseList").innerHTML = `<b style="display:block;margin:4px 0 8px;font-size:13px;color:#273047">Bảng điểm đã đồng bộ</b>${recordsHtml}`
+    const issuesHtml = issues.map(course => {
+      const missing = (course.missingPrerequisites || [])
+        .map(item => `${item.courseName} (${item.courseCode})`);
+      const message = missing.length
+        ? `Bạn chưa đủ điều kiện đăng ký học phần ${course.courseName} vì chưa hoàn thành học phần tiên quyết: ${missing.join(", ")}.`
+        : course.reason;
+      return `<div class="tg-row" style="align-items:flex-start"><div class="tg-info"><b>${esc(course.courseCode)} · ${esc(course.courseName)}</b><small style="color:#b42318">${esc(message)}</small></div></div>`;
+    }).join("");
+    const importErrorsHtml = transcriptImportErrors.length ? `<div style="margin:10px 0;padding:10px 12px;border-radius:10px;background:#fff3f1;color:#9d3025;font-size:12px">${transcriptImportErrors.slice(0, 8).map(error => `<div>Dòng ${esc(error.rowNumber)} · ${esc(error.errorMessage)}</div>`).join("")}${transcriptImportErrors.length > 8 ? `<div>Còn ${transcriptImportErrors.length - 8} lỗi khác.</div>` : ""}</div>` : "";
+    $("doneCourseList").innerHTML = `<b style="display:block;margin:4px 0 8px;font-size:13px;color:#273047">Kết quả học tập đã đồng bộ</b>
+      <div style="display:grid;grid-template-columns:minmax(190px,2fr) minmax(120px,1fr) minmax(100px,1fr) auto;gap:8px;align-items:end;margin:10px 0 14px">
+        <label>Học phần<select id="completedCourseSelect" ${editingRecord ? "disabled" : ""} style="display:block;width:100%;min-height:38px;margin-top:4px">${courseOptionsHtml || "<option value=''>Danh mục chưa tải</option>"}</select></label>
+        <label>Kết quả<select id="completedStatusSelect" style="display:block;width:100%;min-height:38px;margin-top:4px"><option value="PASSED" ${editingRecord?.resultStatus === "PASSED" ? "selected" : ""}>Đạt</option><option value="FAILED" ${editingRecord?.resultStatus === "FAILED" ? "selected" : ""}>Chưa đạt</option></select></label>
+        <label>Điểm<input id="completedGradeInput" type="number" min="0" max="10" step="0.01" value="${editingRecord?.grade ?? ""}" placeholder="0–10" style="display:block;width:100%;min-height:38px;margin-top:4px"></label>
+        <div><button type="button" class="btn-primary" id="saveAcademicRecord">${editingRecord ? "Lưu thay đổi" : "Thêm kết quả"}</button>${editingRecord ? ` <button type="button" class="btn-outline" id="cancelAcademicRecordEdit">Hủy</button>` : ""}</div>
+      </div>${recordsHtml}${importErrorsHtml}`
       + (prerequisiteCheck ? `<div style="margin-top:14px"><b style="font-size:13px;color:#273047">Học phần đã kiểm tra điều kiện tiên quyết</b>${eligibleHtml || `<div class="empty-state">Không có học phần đủ điều kiện.</div>`}${issues.length ? `<div style="margin-top:12px"><b style="color:#b42318;font-size:13px">Học phần chưa đủ điều kiện</b>${issuesHtml}</div>` : ""}</div>` : "")
+      + (prerequisiteCheckError ? `<div role="alert" style="margin-top:12px;padding:10px 12px;border-radius:10px;background:#fff3f1;color:#9d3025;font-size:12px">${esc(prerequisiteCheckError)}</div>` : "")
       + (scheduleSource === "manual" ? `<div class="manual-source-note" style="margin-top:14px;margin-bottom:0">Với học phần nhập tay, SmartEdu kiểm tra trùng giờ và tín chỉ trong trình duyệt. Điều kiện tiên quyết không được xác minh với hồ sơ Backend.</div>` : "");
   }
 
   function setStep(step) {
+    currentStep = step;
     document.querySelectorAll(".sch-step").forEach((node, index) => node.classList.toggle("active", index + 1 === step));
     $("schHeadActs").classList.toggle("show", step === 3);
     document.querySelectorAll("#schStepper .st-item").forEach(item => {
@@ -675,7 +728,11 @@ document.addEventListener("DOMContentLoaded", () => {
     scheduleRange = semester;
     planId = null;
     selectedCourseIds = new Set();
+    expandedCatalogCourseIds = new Set();
     prerequisiteCheck = null;
+    prerequisiteCheckError = "";
+    prerequisiteCheckRequest++;
+    planSettingsLoaded = false;
     options = [];
     activeOptionId = null;
     weeklySchedule = null;
@@ -711,8 +768,12 @@ document.addEventListener("DOMContentLoaded", () => {
       renderOptions();
     }).catch(() => {});
     try {
-      const data = await api("/api/academic/semesters");
+      const [data, catalogData] = await Promise.all([
+        api("/api/academic/semesters"),
+        api("/api/academic/courses")
+      ]);
       semesters = Array.isArray(data) ? data : [];
+      allCatalogCourses = Array.isArray(catalogData) ? catalogData : [];
       $("schTerm").innerHTML = semesters.length ? semesters.map(item => `
         <option value="${item.id}">${esc(semesterLabel(item))}</option>`).join("") : `<option value="">Chưa có học kỳ</option>`;
       if (!semesters.length) {
@@ -720,7 +781,8 @@ document.addEventListener("DOMContentLoaded", () => {
         renderStep1();
         return;
       }
-      await loadSemesterData(semesters[0].id);
+      const defaultSemester = semesters.find(item => String(item.semesterStatus || "").toUpperCase() === "ACTIVE") || semesters[0];
+      await loadSemesterData(defaultSemester.id);
     } catch (error) {
       setStatus("Không tải được dữ liệu", error.message, true);
       renderStep1();
@@ -747,24 +809,90 @@ document.addEventListener("DOMContentLoaded", () => {
     const [credit, pref, records] = await Promise.all([
       api(`/api/registration/plans/${id}/credit-limits`),
       api(`/api/registration/plans/${id}/schedule-preferences`),
-      api("/api/registration/academic-records/passed")
+      api("/api/registration/academic-records")
     ]);
-    passedRecords = Array.isArray(records) ? records : [];
-    if (credit && credit.configured) {
-      $("minCr").value = credit.minCredits;
-      $("maxCr").value = credit.maxCredits;
-    } else {
-      $("minCr").value = "";
-      $("maxCr").value = "";
+    setAcademicRecords(records);
+    if (!planSettingsLoaded) {
+      if (credit && credit.configured) {
+        $("minCr").value = credit.minCredits;
+        $("maxCr").value = credit.maxCredits;
+      } else {
+        $("minCr").value = "";
+        $("maxCr").value = "";
+      }
+      const shiftButton = document.querySelector(`#shiftSeg button[data-sh="${String(pref.preferredShift || "any").toLowerCase()}"]`)
+        || document.querySelector('#shiftSeg button[data-sh="any"]');
+      document.querySelectorAll("#shiftSeg button").forEach(button => button.classList.toggle("active", button === shiftButton));
+      $("tgNoSat").checked = Boolean(pref.avoidSaturday);
+      $("tgCompact").checked = Boolean(pref.compactDays);
+      $("tgNoGap").checked = Boolean(pref.minimizeGaps);
+      planSettingsLoaded = true;
     }
-    const shiftButton = document.querySelector(`#shiftSeg button[data-sh="${String(pref.preferredShift || "any").toLowerCase()}"]`)
-      || document.querySelector('#shiftSeg button[data-sh="any"]');
-    document.querySelectorAll("#shiftSeg button").forEach(button => button.classList.toggle("active", button === shiftButton));
-    $("tgNoSat").checked = Boolean(pref.avoidSaturday);
-    $("tgCompact").checked = Boolean(pref.compactDays);
-    $("tgNoGap").checked = Boolean(pref.minimizeGaps);
     updateCreditRange();
     renderDoneCourses();
+  }
+
+  function setAcademicRecords(records) {
+    academicRecords = Array.isArray(records) ? records : [];
+    passedRecords = academicRecords.filter(record => String(record.resultStatus).toUpperCase() === "PASSED");
+  }
+
+  async function refreshPrerequisiteCheck() {
+    const requestId = ++prerequisiteCheckRequest;
+    const courseIds = [...selectedCourseIds];
+    if (scheduleSource === "manual" || !courseIds.length) {
+      prerequisiteCheck = null;
+      prerequisiteCheckError = "";
+      renderDoneCourses();
+      return null;
+    }
+    try {
+      const result = await api("/api/registration/checks/prerequisites", {
+        method: "POST", body: JSON.stringify({ courseIds })
+      });
+      if (requestId !== prerequisiteCheckRequest) return null;
+      prerequisiteCheck = result;
+      prerequisiteCheckError = "";
+      renderDoneCourses();
+      return result;
+    } catch (error) {
+      if (requestId === prerequisiteCheckRequest) {
+        prerequisiteCheck = null;
+        prerequisiteCheckError = `Không kiểm tra được điều kiện tiên quyết: ${error.message}`;
+        renderDoneCourses();
+        toast(prerequisiteCheckError);
+      }
+      return null;
+    }
+  }
+
+  async function saveAcademicRecord() {
+    const courseId = Number($("completedCourseSelect").value);
+    const resultStatus = $("completedStatusSelect").value;
+    const gradeText = $("completedGradeInput").value.trim();
+    const grade = gradeText === "" ? null : Number(gradeText);
+    if (!courseId) return toast("Hãy chọn học phần trong danh mục hệ thống.");
+    if (grade !== null && (!Number.isFinite(grade) || grade < 0 || grade > 10)) return toast("Điểm số phải nằm trong khoảng 0 đến 10.");
+    const button = $("saveAcademicRecord");
+    setBusy(button, true, "Đang lưu...");
+    try {
+      await api("/api/registration/academic-records", {
+        method: "POST",
+        body: JSON.stringify({ courseId, semesterId: semester?.id || null, grade, resultStatus })
+      });
+      editingAcademicRecordId = null;
+      transcriptImportErrors = [];
+      await loadAcademicRecords();
+      renderDoneCourses();
+      refreshPrerequisiteCheck();
+      toast("Đã lưu kết quả học phần vào hồ sơ của bạn.");
+    } catch (error) { toast(error.message); }
+    finally { setBusy(button, false); }
+  }
+
+  async function loadAcademicRecords() {
+    const records = await api("/api/registration/academic-records");
+    setAcademicRecords(records);
   }
 
   function updateCreditRange() {
@@ -988,20 +1116,19 @@ document.addEventListener("DOMContentLoaded", () => {
       prerequisiteCheck = await api("/api/registration/checks/prerequisites", {
         method: "POST", body: JSON.stringify({ planId, courseIds: requestedIds })
       });
+      prerequisiteCheckError = "";
       renderDoneCourses();
       const ineligibleIds = new Set((prerequisiteCheck.ineligibleCourses || []).map(course => Number(course.courseId)));
-      if (ineligibleIds.size) {
-        selectedCourseIds = new Set([...selectedCourseIds].filter(id => !ineligibleIds.has(Number(id))));
+      const eligibleCourseIds = requestedIds.filter(courseId => !ineligibleIds.has(Number(courseId)));
+      if (!eligibleCourseIds.length) throw new Error("Không còn học phần đủ điều kiện để tạo thời khóa biểu.");
+      if (eligibleCourseIds.length !== requestedIds.length) {
         await api(`/api/registration/plans/${planId}/courses`, {
-          method: "PUT", body: JSON.stringify({ courseIds: [...selectedCourseIds] })
+          method: "PUT", body: JSON.stringify({ courseIds: eligibleCourseIds })
         });
-        renderStep1();
-        renderDoneCourses();
-        toast(`Đã bỏ ${ineligibleIds.size} học phần chưa đủ điều kiện; lý do được hiển thị ở bước 2.`);
+        toast(`Loại ${ineligibleIds.size} học phần chưa đủ điều kiện khỏi lần tạo lịch này; danh sách đã chọn được giữ nguyên.`);
       }
-      if (!selectedCourseIds.size) throw new Error("Không còn học phần đủ điều kiện để tạo thời khóa biểu.");
 
-      const combinations = enumerateCombinations([...selectedCourseIds]);
+      const combinations = enumerateCombinations(eligibleCourseIds);
       if (!combinations.length) throw new Error("Không tìm thấy tổ hợp lớp học phần để kiểm tra.");
       setStatus("Đang kiểm tra điều kiện bắt buộc...", `Đang kiểm tra ${combinations.length} tổ hợp lớp học phần từ Backend.`);
       const [conflicts, credits] = await Promise.all([
@@ -1155,7 +1282,9 @@ document.addEventListener("DOMContentLoaded", () => {
       rows.push(row);
     }
     $("ttBody").innerHTML = rows.join("");
-    document.querySelectorAll(".tt th").forEach((header, index) => { if (index) header.textContent = days[index - 1]; });
+    $("ttBody").closest("table").querySelectorAll("thead th").forEach((header, index) => {
+      if (index) header.textContent = days[index - 1];
+    });
   }
 
   function updateWeekLabel() {
@@ -1455,15 +1584,19 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   async function uploadTranscript(file) {
+    const extension = String(file.name || "").split(".").pop().toLowerCase();
+    if (!["csv", "xlsx"].includes(extension)) return toast("Chỉ hỗ trợ bảng điểm CSV hoặc XLSX.");
     const form = new FormData();
     form.append("file", file);
     if (semester) form.append("semesterId", semester.id);
     try {
       const result = await api("/api/registration/academic-records/import", { method: "POST", body: form });
-      const records = await api("/api/registration/academic-records/passed");
-      passedRecords = Array.isArray(records) ? records : [];
+      transcriptImportErrors = result.errors || [];
+      const records = await api("/api/registration/academic-records");
+      setAcademicRecords(records);
       renderDoneCourses();
-      const errors = result.errors && result.errors.length ? ` Có ${result.errors.length} dòng cần kiểm tra.` : "";
+      refreshPrerequisiteCheck();
+      const errors = transcriptImportErrors.length ? ` ${transcriptImportErrors.length} dòng cần kiểm tra; lỗi được liệt kê bên dưới.` : "";
       toast(`Đã nhập bảng điểm: ${result.validRows || 0} dòng hợp lệ.${errors}`);
     } catch (error) { toast(error.message); }
   }
@@ -1531,10 +1664,22 @@ document.addEventListener("DOMContentLoaded", () => {
   $("closeManualCourse").addEventListener("click", closeManualEditor);
   $("cancelManualCourse").addEventListener("click", closeManualEditor);
   $("schCourseList").addEventListener("change", event => {
-    const row = event.target.closest(".c-row");
-    if (!row) return;
+    const checkbox = event.target.closest("input.c-chk");
+    const row = checkbox?.closest(".c-row");
+    if (!checkbox || !row) return;
     const id = Number(row.dataset.id);
-    if (event.target.checked) selectedCourseIds.add(id); else selectedCourseIds.delete(id);
+    if (checkbox.checked) selectedCourseIds.add(id); else selectedCourseIds.delete(id);
+    prerequisiteCheck = null;
+    prerequisiteCheckError = "";
+    prerequisiteCheckRequest++;
+    renderStep1();
+  });
+  $("schCourseList").addEventListener("click", event => {
+    const button = event.target.closest("button[data-toggle-course-sections]");
+    if (!button) return;
+    const courseId = Number(button.dataset.toggleCourseSections);
+    if (expandedCatalogCourseIds.has(courseId)) expandedCatalogCourseIds.delete(courseId);
+    else expandedCatalogCourseIds.add(courseId);
     renderStep1();
   });
   $("schSelList").addEventListener("click", event => {
@@ -1543,7 +1688,37 @@ document.addEventListener("DOMContentLoaded", () => {
     if (button) selectedCourseIds.delete(Number(button.dataset.rm));
     if (manualButton) selectedManualCourseIds.delete(manualButton.dataset.rmManual);
     if (!button && !manualButton) return;
+    if (button) {
+      prerequisiteCheck = null;
+      prerequisiteCheckError = "";
+      prerequisiteCheckRequest++;
+    }
     renderStep1();
+  });
+  $("doneCourseList").addEventListener("click", async event => {
+    if (event.target.closest("#saveAcademicRecord")) return saveAcademicRecord();
+    if (event.target.closest("#cancelAcademicRecordEdit")) {
+      editingAcademicRecordId = null;
+      return renderDoneCourses();
+    }
+    const editButton = event.target.closest("button[data-edit-record]");
+    if (editButton) {
+      editingAcademicRecordId = Number(editButton.dataset.editRecord);
+      return renderDoneCourses();
+    }
+    const deleteButton = event.target.closest("button[data-delete-record]");
+    if (!deleteButton) return;
+    const record = academicRecords.find(item => Number(item.recordId) === Number(deleteButton.dataset.deleteRecord));
+    if (!record || !window.confirm(`Xóa kết quả học phần ${record.courseCode}?`)) return;
+    try {
+      await api(`/api/registration/academic-records/${record.recordId}`, { method: "DELETE" });
+      editingAcademicRecordId = null;
+      transcriptImportErrors = [];
+      await loadAcademicRecords();
+      renderDoneCourses();
+      refreshPrerequisiteCheck();
+      toast("Đã xóa kết quả học phần.");
+    } catch (error) { toast(error.message); }
   });
   $("schTerm").addEventListener("change", event => loadSemesterData(Number(event.target.value)).catch(error => setStatus("Không tải được học kỳ", error.message, true)));
   $("toStep2").addEventListener("click", async () => {
@@ -1553,12 +1728,17 @@ document.addEventListener("DOMContentLoaded", () => {
     setBusy(button, true, "Đang tải hồ sơ và tiêu chí...");
     try {
       if (scheduleSource === "manual") {
+        await loadAcademicRecords();
         if (!$("minCr").value) $("minCr").value = "12";
         if (!$("maxCr").value) $("maxCr").value = "25";
         prerequisiteCheck = null;
+        prerequisiteCheckError = "";
         updateCreditRange();
         renderDoneCourses();
-      } else await loadPlanSettings();
+      } else {
+        await loadPlanSettings();
+        await refreshPrerequisiteCheck();
+      }
       setStep(2);
     }
     catch (error) { setStatus("Không tải được dữ liệu bước 2", error.message, true); toast(error.message); }
@@ -1576,6 +1756,10 @@ document.addEventListener("DOMContentLoaded", () => {
   $("toStep3").addEventListener("click", event => createSchedule(event.currentTarget));
   document.querySelectorAll("#schStepper .st-item").forEach(item => item.addEventListener("click", () => {
     const target = Number(item.dataset.step);
+    if (target === 2 && currentStep === 1) {
+      $("toStep2").click();
+      return;
+    }
     if (target < 3) setStep(target);
   }));
   $("optList").addEventListener("click", event => {

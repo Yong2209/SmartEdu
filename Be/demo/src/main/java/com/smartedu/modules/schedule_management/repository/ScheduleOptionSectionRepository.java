@@ -11,6 +11,8 @@ public interface ScheduleOptionSectionRepository
 
     List<ScheduleOptionSection> findByScheduleOptionId(Long optionId);
 
+    boolean existsByCourseSectionId(Long sectionId);
+
     boolean existsByScheduleOptionIdAndCourseSectionId(
             Long optionId,
             Long sectionId

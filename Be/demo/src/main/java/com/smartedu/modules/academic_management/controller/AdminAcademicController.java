@@ -3,6 +3,7 @@ package com.smartedu.modules.academic_management.controller;
 import java.util.List;
 
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -53,6 +54,12 @@ public class AdminAcademicController {
         return ApiResponse.success(service.updateCourse(id, request));
     }
 
+    @DeleteMapping("/courses/{id}")
+    public ApiResponse<Void> deleteCourse(@PathVariable Long id) {
+        service.deleteCourse(id);
+        return ApiResponse.success(null, "Đã xóa học phần.");
+    }
+
     @GetMapping("/sections")
     public ApiResponse<List<AcademicDtos.CourseSectionDto>> sections(
             @RequestParam Long semesterId,
@@ -74,6 +81,12 @@ public class AdminAcademicController {
             @Valid @RequestBody AcademicDtos.CourseSectionAdminRequest request
     ) {
         return ApiResponse.success(service.updateSection(id, request));
+    }
+
+    @DeleteMapping("/sections/{id}")
+    public ApiResponse<Void> deleteSection(@PathVariable Long id) {
+        service.deleteSection(id);
+        return ApiResponse.success(null, "Đã xóa lớp học phần.");
     }
 
     @GetMapping("/rooms")

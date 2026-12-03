@@ -16,6 +16,8 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
 
     List<Course> findByIsActiveTrueOrderByCourseCodeAsc();
 
+    long countByIsActiveTrue();
+
     @Query("""
             SELECT c FROM Course c
             WHERE c.isActive = true
@@ -30,6 +32,8 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
             SELECT DISTINCT cs.course FROM CourseSection cs
             WHERE cs.semester.id = :semesterId
               AND cs.course.isActive = true
+              AND UPPER(cs.sectionStatus) = 'OPEN'
+              AND cs.currentEnrollment < cs.maxCapacity
               AND (:keyword IS NULL OR :keyword = ''
                    OR LOWER(cs.course.courseCode) LIKE LOWER(CONCAT('%', :keyword, '%'))
                    OR LOWER(cs.course.courseName) LIKE LOWER(CONCAT('%', :keyword, '%')))
