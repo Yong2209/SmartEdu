@@ -240,8 +240,9 @@ public class ScheduleEditService {
                 .flatMap(item -> item.getCourseSection().getMeetings().stream())
                 .toList();
         long morning = meetings.stream().filter(m -> m.getStartPeriod() <= 6).count();
-        long afternoon = meetings.stream().filter(m -> m.getStartPeriod() >= 7).count();
-        long saturday = meetings.stream().filter(m -> m.getWeekday() == 6).count();
+        long afternoon = meetings.stream().filter(m -> m.getStartPeriod() >= 7 && m.getStartPeriod() <= 10).count();
+        long evening = meetings.stream().filter(m -> m.getStartPeriod() >= 11).count();
+        long saturday = meetings.stream().filter(m -> m.getWeekday() == 7).count();
         long freeDays = 7 - meetings.stream().map(SectionMeeting::getWeekday).distinct().count();
         List<Integer> gaps = new ArrayList<>();
         for (int day = 1; day <= 7; day++) {
@@ -264,6 +265,7 @@ public class ScheduleEditService {
             long rawScore = switch (previous.getCriterionCode()) {
                 case "MORNING" -> morning;
                 case "AFTERNOON" -> afternoon;
+                case "EVENING" -> evening;
                 case "SATURDAY" -> -saturday;
                 case "COMPACT" -> Math.min(2, freeDays);
                 case "GAPS" -> -gaps.stream().mapToInt(Integer::intValue).sum();

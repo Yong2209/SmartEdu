@@ -826,6 +826,7 @@ document.addEventListener("DOMContentLoaded", () => {
       $("tgNoSat").checked = Boolean(pref.avoidSaturday);
       $("tgCompact").checked = Boolean(pref.compactDays);
       $("tgNoGap").checked = Boolean(pref.minimizeGaps);
+      $("maxGapPeriods").value = pref.maxGapPeriods == null ? "" : String(pref.maxGapPeriods);
       planSettingsLoaded = true;
     }
     updateCreditRange();
@@ -957,30 +958,43 @@ document.addEventListener("DOMContentLoaded", () => {
     const activeDays = new Set(meetings.map(meeting => Number(meeting.weekday)));
     const shift = document.querySelector("#shiftSeg button.active")?.dataset.sh || "any";
     const preferMorning = meetings.filter(meeting => Number(meeting.startPeriod) <= 6).length;
-    const preferAfternoon = meetings.filter(meeting => Number(meeting.startPeriod) >= 7).length;
-    const shiftContribution = shift === "morning" ? Math.round(40 * preferMorning / Math.max(meetings.length, 1))
-      : shift === "afternoon" ? Math.round(40 * preferAfternoon / Math.max(meetings.length, 1)) : 20;
+    const preferAfternoon = meetings.filter(meeting => Number(meeting.startPeriod) >= 7 && Number(meeting.startPeriod) <= 10).length;
+    const preferEvening = meetings.filter(meeting => Number(meeting.startPeriod) >= 11).length;
+    const shiftCounts = { morning: preferMorning, afternoon: preferAfternoon, evening: preferEvening };
+    const preferredMeetings = shiftCounts[shift] || 0;
+    const shiftContribution = shift === "any" ? 0 : preferredMeetings * 12 - (meetings.length - preferredMeetings) * 8;
     const avoidSaturday = $("tgNoSat").checked;
-    const saturdayContribution = avoidSaturday ? (activeDays.has(6) ? 0 : 25) : 12;
+    const saturdayCount = meetings.filter(meeting => Number(meeting.weekday) === 7).length;
+    const saturdayContribution = avoidSaturday ? -saturdayCount * 15 : 0;
     const compactDays = $("tgCompact").checked;
-    const compactContribution = compactDays ? Math.max(0, 20 - Math.max(0, activeDays.size - 2) * 4) : 10;
-    let gaps = 0;
+    const freeDays = Math.max(0, 7 - activeDays.size);
+    const compactContribution = compactDays ? Math.min(2, freeDays) * 5 : 0;
+    const gaps = [];
     for (let day = 1; day <= 7; day++) {
       const dayMeetings = meetings.filter(meeting => Number(meeting.weekday) === day).sort((a, b) => a.startPeriod - b.startPeriod);
-      for (let i = 1; i < dayMeetings.length; i++) gaps += Math.max(0, dayMeetings[i].startPeriod - dayMeetings[i - 1].endPeriod - 1);
+      for (let i = 1; i < dayMeetings.length; i++) {
+        const gap = Math.max(0, Number(dayMeetings[i].startPeriod) - Number(dayMeetings[i - 1].endPeriod) - 1);
+        if (gap > 0) gaps.push(gap);
+      }
     }
-    const gapContribution = $("tgNoGap").checked ? Math.max(0, 15 - gaps * 3) : 8;
-    const score = shiftContribution + saturdayContribution + compactContribution + gapContribution;
+    const gapPeriods = gaps.reduce((sum, gap) => sum + gap, 0);
+    const gapContribution = $("tgNoGap").checked ? -gapPeriods * 4 : 0;
+    const maxGapValue = $("maxGapPeriods").value;
+    const maxGapPeriods = maxGapValue === "" ? null : Number(maxGapValue);
+    const excessGapPeriods = maxGapPeriods == null ? 0 : gaps.reduce((sum, gap) => sum + Math.max(0, gap - maxGapPeriods), 0);
+    const maxGapContribution = maxGapPeriods == null ? 0 : -excessGapPeriods * 8;
+    const score = 100 + shiftContribution + saturdayContribution + compactContribution + gapContribution + maxGapContribution;
     const explanation = [
-      `Ưu tiên ca học: ${shift === "any" ? "không đặt ưu tiên" : shift === "morning" ? `${preferMorning}/${meetings.length} buổi bắt đầu buổi sáng` : `${preferAfternoon}/${meetings.length} buổi bắt đầu buổi chiều`}.`,
-      `${activeDays.size} ngày học trong tuần${avoidSaturday ? (activeDays.has(6) ? ", có học Thứ 7" : ", không học Thứ 7") : ""}.`,
-      `${gaps} tiết trống giữa các buổi.`
+      `Ca ưu tiên ${shift === "any" ? "không đặt" : shift === "morning" ? "buổi sáng" : shift === "afternoon" ? "buổi chiều" : "buổi tối"}: ${preferredMeetings}/${meetings.length} buổi phù hợp.`,
+      `${activeDays.size} ngày học${avoidSaturday ? (saturdayCount ? `, ${saturdayCount} buổi Thứ 7` : ", không học Thứ 7") : ""}.`,
+      `${gapPeriods} tiết trống${maxGapPeriods == null ? "" : `, ${excessGapPeriods} tiết vượt giới hạn ${maxGapPeriods}`}.`
     ].join(" ");
     return { score, gaps, activeDays: activeDays.size, evaluations: [
-      { criterionCode: "SHIFT", criterionName: "Ca học ưu tiên", scoreValue: shiftContribution, weightValue: "1", explanation: `Đạt ${shiftContribution}/40 điểm. ${shift === "any" ? "Không áp dụng ưu tiên ca." : `${shift === "morning" ? preferMorning : preferAfternoon} buổi phù hợp.`}` },
-      { criterionCode: "SATURDAY", criterionName: "Tránh học Thứ 7", scoreValue: saturdayContribution, weightValue: "1", explanation: `${saturdayContribution}/25 điểm.` },
-      { criterionCode: "COMPACT", criterionName: "Gom lịch học", scoreValue: compactContribution, weightValue: "1", explanation: `${activeDays.size} ngày có lịch, ${compactContribution}/20 điểm.` },
-      { criterionCode: "GAPS", criterionName: "Khoảng trống giữa ca", scoreValue: gapContribution, weightValue: "1", explanation: `${gaps} tiết trống, ${gapContribution}/15 điểm.` }
+      { criterionCode: "SHIFT", criterionName: "Ca học ưu tiên", scoreValue: shiftContribution, weightValue: "1", explanation: `Cộng 12 điểm/buổi đúng ca và trừ 8 điểm/buổi lệch ca; ${preferredMeetings}/${meetings.length} buổi phù hợp.` },
+      { criterionCode: "SATURDAY", criterionName: "Tránh học Thứ 7", scoreValue: -saturdayCount, weightValue: avoidSaturday ? "15" : "0", explanation: `${saturdayCount} buổi Thứ 7.` },
+      { criterionCode: "COMPACT", criterionName: "Gom lịch học", scoreValue: Math.min(2, freeDays), weightValue: compactDays ? "5" : "0", explanation: `${freeDays} ngày trống, tối đa 2 ngày được cộng điểm.` },
+      { criterionCode: "GAPS", criterionName: "Khoảng trống giữa ca", scoreValue: -gapPeriods, weightValue: $("tgNoGap").checked ? "4" : "0", explanation: `${gapPeriods} tiết trống giữa các buổi.` },
+      { criterionCode: "MAX_GAP", criterionName: "Vượt số tiết trống tối đa", scoreValue: -excessGapPeriods, weightValue: maxGapPeriods == null ? "0" : "8", explanation: `${excessGapPeriods} tiết vượt giới hạn.` }
     ], explanation };
   }
 
@@ -1091,6 +1105,7 @@ document.addEventListener("DOMContentLoaded", () => {
       method: "PUT", body: JSON.stringify({ minCredits, maxCredits })
     });
     const shift = document.querySelector("#shiftSeg button.active")?.dataset.sh || "any";
+    const maxGapValue = $("maxGapPeriods").value;
     await api(`/api/registration/plans/${planId}/schedule-preferences`, {
       method: "PUT",
       body: JSON.stringify({
@@ -1099,7 +1114,7 @@ document.addEventListener("DOMContentLoaded", () => {
         compactDays: $("tgCompact").checked,
         minimizeGaps: $("tgNoGap").checked,
         preferredFreeDays: [],
-        maxGapPeriods: null
+        maxGapPeriods: maxGapValue === "" ? null : Number(maxGapValue)
       })
     });
   }

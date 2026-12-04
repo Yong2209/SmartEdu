@@ -17,12 +17,8 @@ public interface ScheduleOptionRepository
 
     @EntityGraph(attributePaths = {
             "sections",
-            "sections.courseSection",
-            "sections.courseSection.meetings",
             "sections.courseSection.course",
-            "sections.courseSection.meetings.room",
-            "evaluations",
-            "warnings"
+            "scheduleGeneration.registrationPlan.semester"
     })
     Optional<ScheduleOption> findByIdAndScheduleGenerationRegistrationPlanUserId(
             Long optionId,

@@ -993,6 +993,7 @@ table.tt td:first-child{border-left:0;text-align:center;vertical-align:middle;ba
                 <div class="seg-control" id="shiftSeg">
                   <button type="button" class="active" data-sh="morning">Buổi sáng</button>
                   <button type="button" class="afternoon" data-sh="afternoon">Buổi chiều</button>
+                  <button type="button" data-sh="evening">Buổi tối</button>
                   <button type="button" data-sh="any">Không ưu tiên</button>
                 </div>
               </div>
@@ -1009,6 +1010,17 @@ table.tt td:first-child{border-left:0;text-align:center;vertical-align:middle;ba
                 <div class="tg-row">
                   <div class="tg-info"><b>Hạn chế thời gian chờ</b><small>Giảm khoảng trống giữa các ca học</small></div>
                   <label class="switch"><input type="checkbox" id="tgNoGap" checked><span class="slider"></span></label>
+                </div>
+                <div class="tg-row">
+                  <div class="tg-info"><b>Giới hạn tiết trống trong ngày</b><small>Ưu tiên phương án không vượt giới hạn đã chọn</small></div>
+                  <select class="select" id="maxGapPeriods" aria-label="Số tiết trống tối đa trong ngày" style="max-width:150px">
+                    <option value="">Không giới hạn</option>
+                    <option value="0">Không có tiết trống</option>
+                    <option value="1">Tối đa 1 tiết</option>
+                    <option value="2">Tối đa 2 tiết</option>
+                    <option value="3">Tối đa 3 tiết</option>
+                    <option value="4">Tối đa 4 tiết</option>
+                  </select>
                 </div>
               </div>
             </div>

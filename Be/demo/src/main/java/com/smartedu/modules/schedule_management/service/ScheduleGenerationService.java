@@ -49,7 +49,13 @@ public class ScheduleGenerationService {
     private final ScheduleOptionRepository optionRepository;
     private final CurrentUserResolver currentUserResolver;
 
-    private static final String ALGORITHM_VERSION = "1.0";
+    private static final String ALGORITHM_VERSION = "2.0";
+    private static final long SHIFT_MATCH_REWARD = 12;
+    private static final long SHIFT_MISMATCH_PENALTY = 8;
+    private static final long SATURDAY_PENALTY = 15;
+    private static final long COMPACT_DAY_REWARD = 5;
+    private static final long GAP_PERIOD_PENALTY = 4;
+    private static final long EXCESS_GAP_PENALTY = 8;
 
     @Transactional
     public ScheduleDtos.GenerateResponse generate(
@@ -320,7 +326,7 @@ public class ScheduleGenerationService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
-    private BigDecimal calculateScore(
+    BigDecimal calculateScore(
             List<CourseSection> sections,
             RegistrationPreference preference
     ) {
@@ -330,44 +336,37 @@ public class ScheduleGenerationService {
                 .flatMap(section -> section.getMeetings().stream())
                 .toList();
 
-        if (preference != null && "MORNING".equalsIgnoreCase(preference.getPreferredShift())) {
-            long morning = meetings.stream()
-                    .filter(m -> m.getStartPeriod() <= 6)
-                    .count();
-
-            score += morning * 5.0;
-        }
-
-        if (preference != null && "AFTERNOON".equalsIgnoreCase(preference.getPreferredShift())) {
-            long afternoon = meetings.stream()
-                    .filter(m -> m.getStartPeriod() >= 7)
-                    .count();
-
-            score += afternoon * 5.0;
+        long morning = meetings.stream().filter(m -> m.getStartPeriod() <= 6).count();
+        long afternoon = meetings.stream().filter(m -> m.getStartPeriod() >= 7 && m.getStartPeriod() <= 10).count();
+        long evening = meetings.stream().filter(m -> m.getStartPeriod() >= 11).count();
+        String shift = preference == null ? null : preference.getPreferredShift();
+        if ("MORNING".equalsIgnoreCase(shift)) {
+            score += morning * SHIFT_MATCH_REWARD - (afternoon + evening) * SHIFT_MISMATCH_PENALTY;
+        } else if ("AFTERNOON".equalsIgnoreCase(shift)) {
+            score += afternoon * SHIFT_MATCH_REWARD - (morning + evening) * SHIFT_MISMATCH_PENALTY;
+        } else if ("EVENING".equalsIgnoreCase(shift)) {
+            score += evening * SHIFT_MATCH_REWARD - (morning + afternoon) * SHIFT_MISMATCH_PENALTY;
         }
 
         if (preference != null && Boolean.TRUE.equals(preference.getAvoidSaturday())) {
             long saturday = meetings.stream()
-                    .filter(m -> m.getWeekday() == 6)
+                    .filter(m -> m.getWeekday() == 7)
                     .count();
 
-            score -= saturday * 10.0;
+            score -= saturday * SATURDAY_PENALTY;
         }
 
         if (preference != null && Boolean.TRUE.equals(preference.getCompactDays())) {
-            Set<Integer> days = new HashSet<>();
-
-            meetings.forEach(m -> days.add(m.getWeekday()));
-
-            score += Math.min(2, Math.max(0, 7 - days.size())) * 3.0;
+            long activeDays = meetings.stream().map(SectionMeeting::getWeekday).distinct().count();
+            score += Math.min(2, Math.max(0, 7 - activeDays)) * COMPACT_DAY_REWARD;
         }
 
         if (preference != null && Boolean.TRUE.equals(preference.getMinimizeGaps())) {
-            score -= calculateGapPeriods(meetings) * 2.0;
+            score -= calculateGapPeriods(meetings) * GAP_PERIOD_PENALTY;
         }
 
         if (preference != null && preference.getMaxGapPeriods() != null) {
-            score -= calculateExcessGapPeriods(meetings, preference.getMaxGapPeriods()) * 5.0;
+            score -= calculateExcessGapPeriods(meetings, preference.getMaxGapPeriods()) * EXCESS_GAP_PENALTY;
         }
 
         return BigDecimal.valueOf(score).setScale(
@@ -416,35 +415,49 @@ public class ScheduleGenerationService {
                 .count();
 
         long afternoon = meetings.stream()
-                .filter(m -> m.getStartPeriod() >= 7)
+                .filter(m -> m.getStartPeriod() >= 7 && m.getStartPeriod() <= 10)
+                .count();
+
+        long evening = meetings.stream()
+                .filter(m -> m.getStartPeriod() >= 11)
                 .count();
 
         long saturday = meetings.stream()
-                .filter(m -> m.getWeekday() == 6)
+                .filter(m -> m.getWeekday() == 7)
                 .count();
 
         String shift = preference == null ? null : preference.getPreferredShift();
         option.getEvaluations().add(evaluation(option, "MORNING", "Ưu tiên buổi sáng",
-                morning, "Mỗi buổi bắt đầu trước hoặc tại tiết 6 được cộng 5 điểm khi ưu tiên buổi sáng.",
-                "MORNING".equalsIgnoreCase(shift) ? 5 : 0));
+                morning, "Tiết 1–6; ca được chọn cộng 12 điểm mỗi buổi, ca khác trừ 8 điểm.",
+                shiftWeight(shift, "MORNING")));
         option.getEvaluations().add(evaluation(option, "AFTERNOON", "Ưu tiên buổi chiều",
-                afternoon, "Mỗi buổi bắt đầu từ tiết 7 được cộng 5 điểm khi ưu tiên buổi chiều.",
-                "AFTERNOON".equalsIgnoreCase(shift) ? 5 : 0));
+                afternoon, "Tiết 7–10; ca được chọn cộng 12 điểm mỗi buổi, ca khác trừ 8 điểm.",
+                shiftWeight(shift, "AFTERNOON")));
+        option.getEvaluations().add(evaluation(option, "EVENING", "Ưu tiên buổi tối",
+                evening, "Tiết 11–20; ca được chọn cộng 12 điểm mỗi buổi, ca khác trừ 8 điểm.",
+                shiftWeight(shift, "EVENING")));
         option.getEvaluations().add(evaluation(option, "SATURDAY", "Hạn chế thứ Bảy",
-                -saturday, "Mỗi buổi học thứ Bảy bị trừ 10 điểm khi bật tiêu chí này.",
-                preference != null && Boolean.TRUE.equals(preference.getAvoidSaturday()) ? 10 : 0));
+                -saturday, "Mỗi buổi học thứ Bảy bị trừ 15 điểm khi bật tiêu chí này.",
+                preference != null && Boolean.TRUE.equals(preference.getAvoidSaturday()) ? SATURDAY_PENALTY : 0));
         long freeDays = 7 - meetings.stream().map(SectionMeeting::getWeekday).distinct().count();
         option.getEvaluations().add(evaluation(option, "COMPACT", "Lịch học tập trung",
-                Math.min(2, freeDays), "Tối đa 2 ngày trống được cộng 3 điểm mỗi ngày khi bật tiêu chí này.",
-                preference != null && Boolean.TRUE.equals(preference.getCompactDays()) ? 3 : 0));
+                Math.min(2, freeDays), "Tối đa 2 ngày trống được cộng 5 điểm mỗi ngày khi bật tiêu chí này.",
+                preference != null && Boolean.TRUE.equals(preference.getCompactDays()) ? COMPACT_DAY_REWARD : 0));
         option.getEvaluations().add(evaluation(option, "GAPS", "Khoảng trống giữa các ca",
-                -calculateGapPeriods(meetings), "Mỗi tiết trống giữa hai ca bị trừ 2 điểm khi bật tiêu chí hạn chế thời gian chờ.",
-                preference != null && Boolean.TRUE.equals(preference.getMinimizeGaps()) ? 2 : 0));
+                -calculateGapPeriods(meetings), "Mỗi tiết trống giữa hai ca bị trừ 4 điểm khi bật tiêu chí này.",
+                preference != null && Boolean.TRUE.equals(preference.getMinimizeGaps()) ? GAP_PERIOD_PENALTY : 0));
         int maxGap = preference == null || preference.getMaxGapPeriods() == null
                 ? 0 : preference.getMaxGapPeriods();
         option.getEvaluations().add(evaluation(option, "MAX_GAP", "Vượt số tiết trống tối đa",
-                -calculateExcessGapPeriods(meetings, maxGap), "Mỗi tiết vượt giới hạn khoảng trống bị trừ 5 điểm.",
-                preference != null && preference.getMaxGapPeriods() != null ? 5 : 0));
+                -calculateExcessGapPeriods(meetings, maxGap), "Mỗi tiết vượt giới hạn khoảng trống bị trừ 8 điểm.",
+                preference != null && preference.getMaxGapPeriods() != null ? EXCESS_GAP_PENALTY : 0));
+    }
+
+    private long shiftWeight(String preferredShift, String evaluatedShift) {
+        if (preferredShift == null || "ANY".equalsIgnoreCase(preferredShift)) return 0;
+        return preferredShift.equalsIgnoreCase(evaluatedShift)
+                ? SHIFT_MATCH_REWARD
+                : -SHIFT_MISMATCH_PENALTY;
     }
 
     private ScheduleOptionEvaluation evaluation(
