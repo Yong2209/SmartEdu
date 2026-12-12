@@ -109,7 +109,8 @@ public class ProfileService {
             user.getPhone(),
             user.getAddress(),
             user.getGender(),
-            user.getAvatarUrl()
+            user.getAvatarUrl(),
+            user.getRole().getCode()
         );
     }
 }

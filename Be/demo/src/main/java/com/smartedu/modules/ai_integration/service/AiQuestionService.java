@@ -221,7 +221,7 @@ public class AiQuestionService {
 
     @Transactional
     public QuestionDto updateQuestion(User user, Long questionId, UpdateQuestionRequest req) {
-        Question q = questionRepository.findById(questionId)
+        Question q = questionRepository.findByIdForUpdate(questionId)
                 .orElseThrow(() -> new BusinessException("Không tìm thấy câu hỏi.", HttpStatus.NOT_FOUND));
 
         if (!q.getQuestionSet().getUser().getId().equals(user.getId())) {
@@ -244,7 +244,9 @@ public class AiQuestionService {
             q.setDifficulty(diff);
         }
 
-        if ("TRUE_FALSE".equalsIgnoreCase(q.getQuestionType())) {
+        if (req.getCorrectOptionId() != null) {
+            applyCorrectOption(q, req);
+        } else if ("TRUE_FALSE".equalsIgnoreCase(q.getQuestionType())) {
             validateAndApplyTrueFalseOptions(q, req);
         } else {
             validateAndApplyMultipleChoiceOptions(q, req);
@@ -324,7 +326,7 @@ public class AiQuestionService {
 
     @Transactional
     public QuestionDto confirmRegenerate(User user, Long questionId, Long previewQuestionId) {
-        Question oldQ = questionRepository.findById(questionId)
+        Question oldQ = questionRepository.findByIdForUpdate(questionId)
                 .orElseThrow(() -> new BusinessException("Không tìm thấy câu hỏi gốc.", HttpStatus.NOT_FOUND));
         if (!oldQ.getQuestionSet().getUser().getId().equals(user.getId())) {
             throw new BusinessException("Bạn không có quyền xác nhận thay thế câu hỏi này.", HttpStatus.FORBIDDEN);
@@ -348,7 +350,7 @@ public class AiQuestionService {
 
     @Transactional
     public QuestionDto rejectRegenerate(User user, Long questionId, Long previewQuestionId) {
-        Question oldQ = questionRepository.findById(questionId)
+        Question oldQ = questionRepository.findByIdForUpdate(questionId)
                 .orElseThrow(() -> new BusinessException("Không tìm thấy câu hỏi gốc.", HttpStatus.NOT_FOUND));
         if (!oldQ.getQuestionSet().getUser().getId().equals(user.getId())) {
             throw new BusinessException("Bạn không có quyền thao tác câu hỏi này.", HttpStatus.FORBIDDEN);
@@ -671,7 +673,7 @@ public class AiQuestionService {
 
     private QuestionDto applyRegenerationImmediately(
             User user, PreparedRegeneration prep, GeneratedQuestionItem item, long elapsedMs) {
-        Question oldQ = questionRepository.findById(prep.oldQuestionId())
+        Question oldQ = questionRepository.findByIdForUpdate(prep.oldQuestionId())
                 .orElseThrow(() -> new BusinessException("Không tìm thấy câu hỏi.", HttpStatus.NOT_FOUND));
 
         oldQ.setContent(item.content());
@@ -688,7 +690,7 @@ public class AiQuestionService {
 
     private RegeneratePreviewResponse createRegenerationPreview(
             User user, PreparedRegeneration prep, GeneratedQuestionItem item, long elapsedMs) {
-        Question oldQ = questionRepository.findById(prep.oldQuestionId())
+        Question oldQ = questionRepository.findByIdForUpdate(prep.oldQuestionId())
                 .orElseThrow(() -> new BusinessException("Không tìm thấy câu hỏi.", HttpStatus.NOT_FOUND));
 
         List<Question> existingPreviews = questionRepository.findByReplacesQuestionIdAndQuestionStatus(
@@ -788,6 +790,17 @@ public class AiQuestionService {
                     .displayOrder(idx++)
                     .build());
         }
+    }
+
+    private void applyCorrectOption(Question question, UpdateQuestionRequest request) {
+        Long correctOptionId = request.getCorrectOptionId();
+        if (request.getOptions() != null || request.getCorrectAnswer() != null) {
+            throw new BusinessException("Chỉ gửi một cách chọn đáp án đúng cho câu hỏi.");
+        }
+        if (question.getOptions().stream().noneMatch(option -> correctOptionId.equals(option.getId()))) {
+            throw new BusinessException("Đáp án được chọn không thuộc câu hỏi này.");
+        }
+        question.getOptions().forEach(option -> option.setIsCorrect(correctOptionId.equals(option.getId())));
     }
 
     private void validateAndApplyTrueFalseOptions(Question q, UpdateQuestionRequest req) {
@@ -912,7 +925,7 @@ public class AiQuestionService {
                 contentScope, scopeDescription, avoidContents, additionalRequirement);
 
         String responseBody = invokeGeminiHttp(prompt);
-        return parseGeminiResponse(responseBody, questionType, avoidContents);
+        return parseGeminiResponse(responseBody, questionType, difficulty, avoidContents);
     }
 
     protected String invokeGeminiHttp(String prompt) throws Exception {
@@ -959,7 +972,11 @@ public class AiQuestionService {
             sb.append("- Dạng câu hỏi: MULTIPLE_CHOICE (Trắc nghiệm 4 lựa chọn A, B, C, D với duy nhất 1 đáp án đúng).\n");
         }
 
-        sb.append("- Độ khó: ").append(difficulty).append(".\n");
+        if ("MIXED".equals(difficulty)) {
+            sb.append("- Phối hợp các mức Dễ (EASY), Trung bình (MEDIUM) và Khó (HARD). Ghi mức phù hợp cho từng câu.\n");
+        } else {
+            sb.append("- Tạo câu hỏi ở độ khó ").append(difficulty).append(" và dùng chính mức này cho trường difficulty.\n");
+        }
         sb.append("- Phạm vi nội dung: ").append(contentScope);
         if (scopeDescription != null && !scopeDescription.isBlank()) {
             sb.append(" (").append(scopeDescription.trim()).append(")");
@@ -978,10 +995,11 @@ public class AiQuestionService {
 
         sb.append("- Mỗi câu hỏi cần có \"explanation\" (giải thích ngắn gọn) và \"referenceExcerpt\" (trích đoạn căn cứ trong học liệu nếu có).\n");
         sb.append("Trả về DUY NHẤT một mảng JSON hợp lệ (không markdown, không giải thích ngoài JSON) theo cấu trúc:\n");
+        String exampleDifficulty = "MIXED".equals(difficulty) ? "MEDIUM" : difficulty;
         if ("TRUE_FALSE".equals(questionType)) {
-            sb.append("[{\"questionType\":\"TRUE_FALSE\",\"content\":\"...\",\"explanation\":\"...\",\"difficulty\":\"MEDIUM\",\"referenceExcerpt\":\"...\",\"referencePage\":1,\"options\":[{\"label\":\"A\",\"content\":\"Đúng\",\"isCorrect\":true},{\"label\":\"B\",\"content\":\"Sai\",\"isCorrect\":false}]}]\n");
+            sb.append("[{\"questionType\":\"TRUE_FALSE\",\"content\":\"...\",\"explanation\":\"...\",\"difficulty\":\"%s\",\"referenceExcerpt\":\"...\",\"referencePage\":1,\"options\":[{\"label\":\"A\",\"content\":\"Đúng\",\"isCorrect\":true},{\"label\":\"B\",\"content\":\"Sai\",\"isCorrect\":false}]}]\n".formatted(exampleDifficulty));
         } else {
-            sb.append("[{\"questionType\":\"MULTIPLE_CHOICE\",\"content\":\"...\",\"explanation\":\"...\",\"difficulty\":\"MEDIUM\",\"referenceExcerpt\":\"...\",\"referencePage\":1,\"options\":[{\"label\":\"A\",\"content\":\"...\",\"isCorrect\":true},{\"label\":\"B\",\"content\":\"...\",\"isCorrect\":false},{\"label\":\"C\",\"content\":\"...\",\"isCorrect\":false},{\"label\":\"D\",\"content\":\"...\",\"isCorrect\":false}]}]\n");
+            sb.append("[{\"questionType\":\"MULTIPLE_CHOICE\",\"content\":\"...\",\"explanation\":\"...\",\"difficulty\":\"%s\",\"referenceExcerpt\":\"...\",\"referencePage\":1,\"options\":[{\"label\":\"A\",\"content\":\"...\",\"isCorrect\":true},{\"label\":\"B\",\"content\":\"...\",\"isCorrect\":false},{\"label\":\"C\",\"content\":\"...\",\"isCorrect\":false},{\"label\":\"D\",\"content\":\"...\",\"isCorrect\":false}]}]\n".formatted(exampleDifficulty));
         }
         sb.append("HỌC LIỆU:\n").append(context);
         return sb.toString();
@@ -990,6 +1008,7 @@ public class AiQuestionService {
     private List<GeneratedQuestionItem> parseGeminiResponse(
             String responseBody,
             String requestedType,
+            String requestedDifficulty,
             List<String> avoidContents) throws Exception {
         JsonNode root = objectMapper.readTree(responseBody);
         JsonNode candidates = root.path("candidates");
@@ -1084,7 +1103,9 @@ public class AiQuestionService {
             Long referencePage = node.hasNonNull("referencePage") && node.path("referencePage").canConvertToLong()
                     ? node.path("referencePage").asLong()
                     : null;
-            String itemDiff = node.path("difficulty").asText("MEDIUM").trim().toUpperCase(Locale.ROOT);
+            String itemDiff = "MIXED".equals(requestedDifficulty)
+                    ? node.path("difficulty").asText("MEDIUM").trim().toUpperCase(Locale.ROOT)
+                    : requestedDifficulty;
             if (!Set.of("EASY", "MEDIUM", "HARD").contains(itemDiff)) {
                 itemDiff = "MEDIUM";
             }

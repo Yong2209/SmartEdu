@@ -1,6 +1,5 @@
-document.addEventListener("DOMContentLoaded", () => {
+window.addEventListener("smartedu:student-ready", ({ detail: { request, requestApi } }) => {
   const $ = (id) => document.getElementById(id);
-  const API = window.SMARTEDU_API_BASE_URL || "http://localhost:8080";
   const days = ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"];
   const colors = ["ev-blue", "ev-purple", "ev-green", "ev-teal", "ev-amber", "ev-pink"];
   let semesters = [];
@@ -57,21 +56,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   async function api(path, options = {}) {
-    const token = localStorage.getItem("smartedu_access_token");
-    const headers = { ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...(options.headers || {}) };
-    if (token) headers.Authorization = "Bearer " + token;
-    const response = await fetch(API + path, { ...options, headers });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      if (response.status === 401) {
-        localStorage.removeItem("smartedu_access_token");
-        localStorage.removeItem("smartedu_user");
-        window.location.replace("super_index.html");
-      }
-      const fields = Array.isArray(payload.fieldErrors)
-        ? payload.fieldErrors.map(item => `${item.field}: ${item.message}`).join("\n") : "";
-      throw new Error(fields || payload.message || "Không thể kết nối với máy chủ.");
-    }
+    const payload = await requestApi(path, options);
     return Object.prototype.hasOwnProperty.call(payload, "data") ? payload.data : payload;
   }
 
@@ -82,15 +67,12 @@ document.addEventListener("DOMContentLoaded", () => {
       if (format === "PDF") return printManualSchedule();
       if (format === "PNG") return downloadManualPng();
     }
-    const token = localStorage.getItem("smartedu_access_token");
-    const response = await fetch(API + "/api/schedules/export", {
+    const response = await request("/api/schedules/export", {
       method: "POST",
-      headers: { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}) },
       body: JSON.stringify({ optionId: activeOptionId, format })
     });
     if (!response.ok) {
       const body = await response.json().catch(() => ({}));
-      if (response.status === 401) window.location.replace("super_index.html");
       throw new Error(body.message || "Không thể xuất thời khóa biểu.");
     }
     const blob = await response.blob();
@@ -756,10 +738,6 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   async function initializeSchedule() {
-    if (!localStorage.getItem("smartedu_access_token")) {
-      setStatus("Cần đăng nhập", "Đăng nhập SmartEdu để tải danh mục học kỳ và dữ liệu tài khoản.", true);
-      return;
-    }
     api("/api/schedules/saved").then(remote => {
       savedSchedules = Array.isArray(remote) ? remote : [];
       savedOptionIds.clear();
@@ -1853,6 +1831,5 @@ document.addEventListener("DOMContentLoaded", () => {
     $(id).addEventListener("mousedown", event => { if (event.target === $(id)) closeOverlay(id); });
   });
   window.addEventListener("smartedu:show-saved-schedules", refreshSavedSchedules);
-  if (location.hash === "#saved-schedules") refreshSavedSchedules();
   initializeSchedule();
-});
+}, { once: true });

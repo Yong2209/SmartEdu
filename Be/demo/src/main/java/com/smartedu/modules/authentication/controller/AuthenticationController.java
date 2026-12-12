@@ -62,7 +62,7 @@ public class AuthenticationController {
         OtpDeliveryResponse delivery = passwordResetService.requestReset(request);
         return ApiResponse.success(
                 delivery,
-                "Nếu email tồn tại, mã OTP đã được gửi. Vui lòng kiểm tra hộp thư đến và thư rác."
+                "Vui lòng kiểm tra hộp thư đến và thư rác để lấy mã OTP khôi phục mật khẩu."
         );
     }
 

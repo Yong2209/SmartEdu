@@ -1,7 +1,9 @@
 package com.smartedu;
 
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -33,6 +35,11 @@ import com.smartedu.modules.academic_management.service.AcademicCatalogService;
 import com.smartedu.modules.ai_integration.controller.AiLearningController;
 import com.smartedu.modules.ai_integration.service.AiQuestionService;
 import com.smartedu.modules.ai_integration.service.QuizService;
+import com.smartedu.modules.authentication.controller.AuthenticationController;
+import com.smartedu.modules.authentication.dto.response.RegisterResponse;
+import com.smartedu.modules.authentication.service.AuthenticationService;
+import com.smartedu.modules.authentication.service.PasswordResetService;
+import com.smartedu.modules.authentication.service.RegistrationService;
 import com.smartedu.modules.course_registration.controller.CourseImportController;
 import com.smartedu.modules.course_registration.controller.RegistrationCheckController;
 import com.smartedu.modules.course_registration.controller.RegistrationPlanController;
@@ -54,6 +61,9 @@ class ControllerSecurityAndValidationWebTest {
     @Mock private AiQuestionService aiQuestionService;
     @Mock private QuizService quizService;
     @Mock private AcademicCatalogService academicCatalogService;
+    @Mock private RegistrationService registrationService;
+    @Mock private AuthenticationService authenticationService;
+    @Mock private PasswordResetService passwordResetService;
     @Mock private CourseImportService courseImportService;
     @Mock private RegistrationPlanService registrationPlanService;
     @Mock private StudentAcademicRecordService studentAcademicRecordService;
@@ -75,6 +85,7 @@ class ControllerSecurityAndValidationWebTest {
         mockMvc = MockMvcBuilders.standaloneSetup(
                         new AiLearningController(aiQuestionService, quizService, currentUserResolver),
                         new AcademicCatalogController(academicCatalogService),
+                        new AuthenticationController(registrationService, authenticationService, passwordResetService),
                         new CourseImportController(courseImportService, currentUserResolver),
                         new RegistrationPlanController(registrationPlanService, currentUserResolver),
                         new StudentAcademicRecordController(studentAcademicRecordService, currentUserResolver, new StudentAccessGuard()),
@@ -103,6 +114,36 @@ class ControllerSecurityAndValidationWebTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.fieldErrors").isNotEmpty());
+    }
+
+    @Test
+    void registrationRejectsDigitsInNameAndLettersInPhone() throws Exception {
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"fullName":"Nguyễn Văn A١","email":"student@example.test",
+                                "phone":"0901ABC234","password":"TestPassword123!"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors[*].field").value(containsInAnyOrder("fullName", "phone")))
+                .andExpect(jsonPath("$.fieldErrors[*].message").value(containsInAnyOrder(
+                        "Họ và tên không được chứa chữ số.",
+                        "Số điện thoại không hợp lệ. Vui lòng nhập số và không dùng chữ cái.")));
+        verifyNoInteractions(registrationService);
+    }
+
+    @Test
+    void registrationAcceptsVietnameseNamesAndFormattedPhoneNumbers() throws Exception {
+        when(registrationService.register(any())).thenReturn(new RegisterResponse(
+                1L, "student@example.test", "PENDING", "Đăng ký thành công.", 60));
+
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"fullName":"Nguyễn Văn An","email":"student@example.test",
+                                "phone":"+84 (901) 234-567","password":"TestPassword123!"}
+                                """))
+                .andExpect(status().isCreated());
     }
 
     @Test

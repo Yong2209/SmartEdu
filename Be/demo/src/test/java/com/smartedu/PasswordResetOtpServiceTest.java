@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.nio.charset.StandardCharsets;
@@ -144,13 +145,15 @@ class PasswordResetOtpServiceTest {
     }
 
     @Test
-    void unknownEmailGetsSameCooldownResponseWithoutEmail() {
+    void unknownEmailReturnsNotFoundWithoutCreatingOrSendingOtp() {
         when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.empty());
 
-        var response = service.requestReset(new ForgotPasswordRequest(user.getEmail()));
-
-        assertThat(response.resendAfterSeconds()).isEqualTo(60);
-        verify(emailClient, never()).sendPasswordResetOtp(any(), any());
+        assertThatThrownBy(() -> service.requestReset(new ForgotPasswordRequest(user.getEmail())))
+                .isInstanceOfSatisfying(BusinessException.class, error -> {
+                    assertThat(error.getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
+                    assertThat(error.getMessage()).isEqualTo("Email này chưa được đăng ký.");
+                });
+        verifyNoInteractions(tokenRepository, emailClient);
     }
 
     private PasswordResetToken token(String otp, int attempts, LocalDateTime expiresAt) throws Exception {

@@ -9,5 +9,6 @@ public record ProfileResponse(
     String phone,
     String address,
     String gender,
-    String avatarUrl
+    String avatarUrl,
+    String role
 ) {}

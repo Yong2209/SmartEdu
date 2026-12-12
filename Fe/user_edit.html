@@ -268,11 +268,11 @@ body.modal-open{overflow:hidden}
 .btn-primary.w{width:100%;justify-content:center;padding:13px}
 .btn-primary[disabled]{opacity:.55;cursor:not-allowed;transform:none}
 .q{margin:16px;padding:18px;border:1px solid var(--border);border-radius:14px}
-.q-h{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.q-h{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 .q-h b{font-size:11px;letter-spacing:1px;color:var(--primary)}
 .lv{padding:2px 8px;border-radius:10px;background:#fff4de;color:#d38a10;font-size:10px}
-.q-h .sp{flex:1}.q-h button{width:30px;height:30px;border:0;border-radius:8px;background:transparent;color:#8992a8;cursor:pointer}
-.q-h button:hover{background:#f4f3ff;color:var(--primary)}.q-h svg{width:16px;height:16px}
+.q-h .sp{flex:1}.q-h button{display:inline-flex;align-items:center;gap:5px;min-height:30px;padding:0 8px;border:0;border-radius:8px;background:transparent;color:#4b5570;font-size:12px;cursor:pointer}
+.q-h button:hover{background:#f4f3ff;color:var(--primary)}.q-h svg{width:15px;height:15px}
 .q-t{font-size:14px;color:#273047;margin-bottom:12px;line-height:1.5}
 .ops{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .op{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:9px;font-size:12px;color:#4b5570}
@@ -281,6 +281,13 @@ body.modal-open{overflow:hidden}
 .op em{margin-left:auto;color:#19a074;font-style:normal}
 .q details{margin-top:12px;border-top:1px solid var(--border);padding-top:10px;font-size:11px;color:#8992a8}
 .q summary{cursor:pointer;color:var(--primary);font-weight:600}
+.ai-question-dialog{width:min(calc(100% - 32px),600px);margin:auto;border:0}
+.ai-question-dialog::backdrop{background:rgba(20,22,42,.48)}
+.ai-question-dialog .fl{margin-bottom:14px}
+.ai-question-dialog .q{margin:0}
+.ai-question-dialog textarea{display:block;width:100%;padding:10px 12px;border:1px solid #e1e4ee;border-radius:10px;font:inherit;font-size:14px;color:var(--text);resize:vertical}
+.ai-question-dialog .modal-actions{flex-wrap:wrap}
+.ai-question-error{margin-top:12px;color:#b42318;font-size:13px;line-height:1.5}
 .empty-r{padding:60px 20px;text-align:center;color:var(--muted);font-size:13px}
 .empty-r b{display:block;color:#273047;font-size:15px;margin-bottom:6px}
 .set-ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;margin-bottom:16px}
@@ -779,7 +786,7 @@ table.tt td:first-child{border-left:0;text-align:center;vertical-align:middle;ba
               <div class="fl"><label>Phạm vi nội dung</label><select id="aiScope"></select></div>
               <div class="fl"><label>Dạng câu hỏi</label><div class="chips"><button type="button" class="chip on" data-ty="mc">Trắc nghiệm</button><button type="button" class="chip on" data-ty="tf">Đúng / Sai</button></div></div>
               <div class="row2"><div class="fl"><label>Số lượng</label><input id="aiNum" type="number" min="1" max="20" value="10"></div>
-                <div class="fl"><label>Độ khó</label><select id="aiLv"><option>Dễ</option><option selected>Trung bình</option><option>Khó</option></select></div></div>
+                <div class="fl"><label for="aiLv">Độ khó</label><select id="aiLv"><option value="EASY">Dễ</option><option value="MEDIUM" selected>Trung bình</option><option value="HARD">Khó</option></select></div></div>
               <div class="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/></svg><div><b>AI sẽ bám sát học liệu</b>Câu hỏi có đáp án, giải thích và tham chiếu nguồn.</div></div>
               <button class="btn-primary w" id="aiGen" type="button">Tạo câu hỏi bằng AI</button>
             </div></div>
@@ -1329,37 +1336,73 @@ table.tt td:first-child{border-left:0;text-align:center;vertical-align:middle;ba
   </section>
 </div>
 
+<dialog class="modal ai-question-dialog" id="aiQuestionDialog" aria-labelledby="aiQuestionTitle">
+  <div class="modal-head"><h2 class="modal-title" id="aiQuestionTitle"></h2></div>
+  <form id="aiQuestionForm">
+    <div id="aiQuestionEditFields" hidden>
+      <div class="fl"><label for="aiQuestionContent">Nội dung câu hỏi</label><textarea id="aiQuestionContent" rows="3"></textarea></div>
+      <div class="fl" id="aiQuestionAnswerField"><label for="aiQuestionAnswer">Đáp án đúng</label><select id="aiQuestionAnswer"></select></div>
+      <div class="fl"><label for="aiQuestionExplanation">Giải thích</label><textarea id="aiQuestionExplanation" rows="2"></textarea></div>
+    </div>
+    <div class="fl" id="aiQuestionDifficultyField">
+      <label for="aiQuestionDifficulty">Độ khó</label>
+      <select id="aiQuestionDifficulty"><option value="EASY">Dễ</option><option value="MEDIUM">Trung bình</option><option value="HARD">Khó</option></select>
+    </div>
+    <div id="aiQuestionPreview" tabindex="-1" hidden></div>
+    <p class="ai-question-error" id="aiQuestionError" role="alert" hidden></p>
+    <div class="modal-actions">
+      <button class="btn-cancel" id="cancelAiQuestion" type="button">Hủy</button>
+      <button class="btn-submit" id="submitAiQuestion" type="submit">Lưu thay đổi</button>
+    </div>
+  </form>
+</dialog>
+
 <div class="overlay" id="quizOv"><section class="modal quiz" id="quizBox"></section></div>
 <div class="toast" id="toast"><span class="t-ic">✓</span><span id="toastTxt"></span></div>
 
 <script>
-document.addEventListener("DOMContentLoaded", function () {
+document.addEventListener("DOMContentLoaded", async function () {
 
   /* ---------- helpers ---------- */
   const $ = (id) => document.getElementById(id);
-  const API_BASE_URL = window.SMARTEDU_API_BASE_URL || "http://localhost:8080";
-  function getAccessToken() {
-    return localStorage.getItem("smartedu_access_token");
+  const API_BASE_URL = window.SMARTEDU_API_BASE_URL || (location.protocol === "file:" || (["localhost", "127.0.0.1"].includes(location.hostname) && location.port !== "8080") ? "http://localhost:8080" : location.origin);
+  const accessToken = localStorage.getItem("smartedu_access_token");
+  if (!accessToken) {
+    window.location.replace("super_index.html");
+    return;
   }
 
-  async function requestApi(path, options = {}) {
-    const accessToken = getAccessToken();
+  window.addEventListener("storage", event => {
+    if (event.storageArea === localStorage && (event.key === "smartedu_access_token" || event.key === null)) {
+      window.location.reload();
+    }
+  });
+
+  function returnToLogin() {
+    if (localStorage.getItem("smartedu_access_token") === accessToken) {
+      localStorage.removeItem("smartedu_access_token");
+      localStorage.removeItem("smartedu_user");
+    }
+    window.location.replace("super_index.html");
+  }
+
+  async function request(path, options = {}) {
     const response = await fetch(API_BASE_URL + path, {
       ...options,
       headers: {
-        "Content-Type": "application/json",
-        ...(accessToken ? {"Authorization": "Bearer " + accessToken} : {}),
-        ...(options.headers || {})
+        ...(options.body != null && !(options.body instanceof FormData) ? {"Content-Type": "application/json"} : {}),
+        ...(options.headers || {}),
+        Authorization: "Bearer " + accessToken
       }
     });
+    if (response.status === 401) returnToLogin();
+    return response;
+  }
+
+  async function requestApi(path, options = {}) {
+    const response = await request(path, options);
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
-      if (response.status === 401) {
-        localStorage.removeItem("smartedu_access_token");
-        localStorage.removeItem("smartedu_user");
-        window.location.replace("super_index.html");
-        throw new Error(payload.message || "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
-      }
       const fieldErrors = Array.isArray(payload.fieldErrors)
         ? payload.fieldErrors.map(error => error.field + ": " + error.message).join("\n")
         : "";
@@ -1382,25 +1425,37 @@ document.addEventListener("DOMContentLoaded", function () {
     setAvatar(profile.avatarUrl || "");
   }
 
-  async function loadProfile() {
-    const token = getAccessToken();
-    if (!token) {
-      window.location.replace("super_index.html");
-      return;
-    }
-    try {
-      const response = await requestApi("/api/users/me");
-      applyProfile(response.data);
-    } catch (error) {
-      toast(error.message);
-    }
-  }
-
   const toastEl = $("toast"), toastTxt = $("toastTxt");
   function toast(msg){
     toastTxt.textContent = msg; toastEl.classList.add("show");
     clearTimeout(toast.t); toast.t = setTimeout(()=>toastEl.classList.remove("show"), 2800);
   }
+
+  let profile;
+  try {
+    const response = await requestApi("/api/users/me");
+    profile = response.data;
+  } catch (error) {
+    if (error.status !== 401) toast(error.message);
+    return;
+  }
+  if (localStorage.getItem("smartedu_access_token") !== accessToken) {
+    window.location.reload();
+    return;
+  }
+  const role = profile?.role?.toUpperCase();
+  if (role !== "STUDENT" && role !== "ADMIN") {
+    toast("Không xác định được vai trò của tài khoản. Vui lòng tải lại trang.");
+    return;
+  }
+  localStorage.setItem("smartedu_user", JSON.stringify({
+    id: profile.id, fullName: profile.fullName, username: profile.username, email: profile.email, role
+  }));
+  if (role === "ADMIN") {
+    window.location.replace("admin.html");
+    return;
+  }
+
   function fmtDate(d){
     return String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0")+"/"+d.getFullYear();
   }
@@ -1467,9 +1522,7 @@ document.addEventListener("DOMContentLoaded", function () {
     } catch (error) {
       toast(error.message);
     } finally {
-      localStorage.removeItem("smartedu_access_token");
-      localStorage.removeItem("smartedu_user");
-      window.location.replace("super_index.html");
+      returnToLogin();
     }
   });
 
@@ -1678,16 +1731,10 @@ document.addEventListener("DOMContentLoaded", function () {
       const formData = new FormData();
       formData.append("title", name);
       formData.append("file", currentFile);
-      const accessToken = localStorage.getItem("smartedu_access_token");
-      const response = await fetch(API_BASE_URL + "/api/learning-materials", {
+      const payload = await requestApi("/api/learning-materials", {
         method: "POST",
-        headers: accessToken ? {"Authorization": "Bearer " + accessToken} : {},
         body: formData
       });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        throw new Error(payload.message || "Không thể tải học liệu lên.");
-      }
 
       closeModal();
       $("sortBy").value = "newest";
@@ -1785,10 +1832,11 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   });
 
-  loadProfile();
+  applyProfile(profile);
 
   /* ================= CÂU HỎI AI + TỰ LUYỆN ================= */
   const LET="ABCD";
+  const QUESTION_DIFFICULTY_LABELS=new Map([["EASY","Dễ"],["MEDIUM","Trung bình"],["HARD","Khó"]]);
   const ICO_E='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
   const ICO_R='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-15-6.7L3 8M3 3v5h5M3 12a9 9 0 0 0 15 6.7L21 16M21 21v-5h-5"/></svg>';
   const SET_COL=[["#e8f0fd","#3f7fe0"],["#efedff","#6659ca"],["#e6f7f0","#19a074"],["#fff4de","#d38a10"]];
@@ -1796,12 +1844,14 @@ document.addEventListener("DOMContentLoaded", function () {
   const shuffle=a=>a.map(v=>[Math.random(),v]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]);
   const scoreCls=v=>v>=8?"":v>=6.5?"mid":"low";
 
+  const questionOptions=q=>(q.options||[]).slice().sort((a,b)=>(a.displayOrder||0)-(b.displayOrder||0));
+
   const qOf=q=>{
     if(q && q.quizTestQuestionId){
       return ["mc",q.content,(q.options||[]).map(o=>o.content),-1,"", ""];
     }
     if(!q || !q.content) return ["mc","Câu hỏi không khả dụng",[],0,"Không có dữ liệu câu hỏi.",""];
-    const options=(q.options||[]).slice().sort((a,b)=>(a.displayOrder||0)-(b.displayOrder||0));
+    const options=questionOptions(q);
     const correct=options.findIndex(o=>o.isCorrect===true);
     return [
       q.questionType==="TRUE_FALSE"?"tf":"mc",
@@ -1873,7 +1923,6 @@ document.addEventListener("DOMContentLoaded", function () {
     $("aiList").innerHTML='<div class="empty-r"><b>Đang phân tích học liệu...</b>Vui lòng chờ trong giây lát.</div>';
     try {
       const selectedType=types.includes("tf")&&!types.includes("mc")?"TRUE_FALSE":"MULTIPLE_CHOICE";
-      const difficultyMap={ "Dễ":"EASY","Trung bình":"MEDIUM","Khó":"HARD" };
       const response=await requestApi("/api/ai/questions/generate",{
         method:"POST",
         body:JSON.stringify({
@@ -1882,7 +1931,7 @@ document.addEventListener("DOMContentLoaded", function () {
           scopeDescription:$("aiScope").value,
           questionType:selectedType,
           questionCount:n,
-          difficulty:difficultyMap[$("aiLv").value]||"MIXED",
+          difficulty:$("aiLv").value,
           setTitle:"Ôn tập "+m.name
         })
       });
@@ -1901,13 +1950,24 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   });
 
-  function qHTML(q,i,edit){
-    const d=qOf(q);
-    const ops=d[2].map((o,k)=>`<div class="op ${k===d[3]?"ok":""}"><i>${d[0]==="tf"?(k?"S":"Đ"):LET[k]}</i>${esc(o)}${k===d[3]?"<em>✓</em>":""}</div>`).join("");
-    const act=edit?"":`<button type="button" data-a="edit" title="Sửa câu hỏi">${ICO_E}</button><button type="button" data-a="regen" title="Tạo lại câu này">${ICO_R}</button>`;
-    return `<div class="q" data-i="${i}"><div class="q-h"><b>CÂU ${i+1}</b><span class="lv">${q.lv}</span><span class="sp"></span>${act}</div>
-      <div class="q-t">${esc(d[1])}</div><div class="ops">${ops}</div>
-      <details><summary>Xem giải thích &amp; nguồn tham chiếu</summary><p style="margin-top:8px">${esc(d[4])}<br>Nguồn: học liệu, trang ${(d.length*3+i*2)%20+1}</p></details></div>`;
+  function optionLabel(option,index){
+    return option.optionLabel||String.fromCharCode(65+index);
+  }
+
+  function qHTML(q,i,preview=false){
+    const difficulty=QUESTION_DIFFICULTY_LABELS.get(q.difficulty)||"Chưa xác định";
+    const ops=questionOptions(q).map((option,index)=>{
+      const correct=option.isCorrect===true;
+      const label=q.questionType==="TRUE_FALSE" ? "" : `<i>${esc(optionLabel(option,index))}</i>`;
+      return `<div class="op${correct?" ok":""}">${label}${esc(option.content)}${correct?'<em aria-label="Đáp án đúng">✓</em>':""}</div>`;
+    }).join("");
+    const actions=preview?"":`<span class="sp"></span>
+      <button type="button" data-a="edit" aria-label="Sửa câu hỏi ${i+1}">${ICO_E} Sửa</button>
+      <button type="button" data-a="regen" aria-label="Tạo lại câu hỏi ${i+1}">${ICO_R} Tạo lại</button>`;
+    const source=q.referenceExcerpt ? `<p>Nguồn${q.referencePage ? ` · Trang ${esc(q.referencePage)}` : ""}: ${esc(q.referenceExcerpt)}</p>` : "";
+    return `<div class="q" data-i="${i}"><div class="q-h"><b>${preview?"CÂU MỚI":`CÂU ${i+1}`}</b><span class="lv">${difficulty}</span>${actions}</div>
+      <div class="q-t">${esc(q.content)}</div><div class="ops">${ops}</div>
+      <details><summary>Xem giải thích &amp; nguồn tham chiếu</summary><p style="margin-top:8px">${esc(q.explanation||"Không có giải thích.")}</p>${source}</details></div>`;
   }
   function renderCur(){
     const box=$("aiList");
@@ -1917,38 +1977,140 @@ document.addEventListener("DOMContentLoaded", function () {
     $("aiSave").style.display=cur.saved?"none":"inline-flex";
     box.innerHTML=cur.qs.map((q,i)=>qHTML(q,i)).join("");
   }
-  $("aiList").addEventListener("click",async e=>{
-    const b=e.target.closest("button[data-a]"); if(!b||!cur) return;
-    const i=+b.closest(".q").dataset.i;
-    if(b.dataset.a==="regen"){
-      b.disabled=true;
-      try{
-        const response=await requestApi("/api/ai/questions/"+cur.qs[i].id+"/regenerate",{method:"POST"});
-        cur.qs[i]=response.data;
-        renderCur();
-        toast(response.message||"Đã tạo lại câu hỏi");
-      }catch(error){toast(error.message);}
-      finally{b.disabled=false;}
+  const questionDialog=$("aiQuestionDialog");
+  const questionForm=$("aiQuestionForm");
+  const questionContent=$("aiQuestionContent");
+  const questionAnswer=$("aiQuestionAnswer");
+  const questionExplanation=$("aiQuestionExplanation");
+  const questionDifficulty=$("aiQuestionDifficulty");
+  const questionPreview=$("aiQuestionPreview");
+  const submitQuestion=$("submitAiQuestion");
+  const cancelQuestion=$("cancelAiQuestion");
+  let questionAction=null;
+
+  function showQuestionError(message=""){
+    const error=$("aiQuestionError");
+    error.textContent=message;
+    error.hidden=!message;
+  }
+
+  $("aiList").addEventListener("click",event=>{
+    const button=event.target.closest("button[data-a]");
+    if(!button||!cur||questionDialog.open) return;
+    const index=Number(button.closest(".q").dataset.i);
+    const question=cur.qs[index];
+    const editing=button.dataset.a==="edit";
+    questionAction={set:cur,index,question,editing,previewId:null};
+
+    $("aiQuestionTitle").textContent=editing ? `Sửa câu hỏi ${index+1}` : `Tạo lại câu hỏi ${index+1}`;
+    $("aiQuestionEditFields").hidden=!editing;
+    questionContent.required=editing;
+    questionContent.value=question.content;
+    questionExplanation.value=question.explanation||"";
+    const options=editing ? questionOptions(question).filter(option=>option.id!=null) : [];
+    $("aiQuestionAnswerField").hidden=!options.length;
+    questionAnswer.disabled=!options.length;
+    questionAnswer.required=options.length>0;
+    questionAnswer.replaceChildren(new Option("Chọn đáp án đúng", ""), ...options.map((option,index)=>{
+      const label=question.questionType==="TRUE_FALSE" ? option.content : `${optionLabel(option,index)}. ${option.content}`;
+      return new Option(label,String(option.id));
+    }));
+    const correctOptions=options.filter(option=>option.isCorrect===true);
+    questionAnswer.value=correctOptions.length===1 ? String(correctOptions[0].id) : "";
+    $("aiQuestionDifficultyField").hidden=false;
+    questionDifficulty.value=QUESTION_DIFFICULTY_LABELS.has(question.difficulty) ? question.difficulty : "MEDIUM";
+    questionPreview.hidden=true;
+    questionPreview.replaceChildren();
+    submitQuestion.textContent=editing ? "Lưu thay đổi" : "Tạo bản xem trước";
+    cancelQuestion.textContent="Hủy";
+    showQuestionError();
+    questionDialog.showModal();
+    (editing ? questionContent : questionDifficulty).focus();
+  });
+
+  async function submitQuestionRequest(path,method,body,onSuccess){
+    if(submitQuestion.disabled) return;
+    const idleLabel=submitQuestion.textContent;
+    submitQuestion.textContent=idleLabel==="Tạo bản xem trước" ? "AI đang tạo câu hỏi..." : "Đang xử lý...";
+    const pendingLabel=submitQuestion.textContent;
+    submitQuestion.disabled=true;
+    cancelQuestion.disabled=true;
+    questionForm.setAttribute("aria-busy","true");
+    showQuestionError();
+    try {
+      const response=await requestApi(path,{method,body:body===undefined ? undefined : JSON.stringify(body)});
+      onSuccess(response);
+    } catch(error){
+      showQuestionError(error.message||"Không thể xử lý câu hỏi. Vui lòng thử lại.");
+    } finally {
+      if(submitQuestion.textContent===pendingLabel) submitQuestion.textContent=idleLabel;
+      submitQuestion.disabled=false;
+      cancelQuestion.disabled=false;
+      questionForm.removeAttribute("aria-busy");
+    }
+  }
+
+  function finishQuestionAction(response,action){
+    action.set.qs[action.index]=response.data;
+    questionDialog.close();
+    if(cur===action.set){
+      renderCur();
+      const mode=action.editing ? "edit" : "regen";
+      $("aiList").querySelector(`[data-i="${action.index}"] button[data-a="${mode}"]`)?.focus();
+    }
+    toast(response.message);
+  }
+
+  questionForm.addEventListener("submit",event=>{
+    event.preventDefault();
+    const action=questionAction;
+    if(!action) return;
+    const path=`/api/ai/questions/${action.question.id}`;
+    if(action.editing){
+      const content=questionContent.value.trim();
+      if(!content){
+        showQuestionError("Vui lòng nhập nội dung câu hỏi.");
+        questionContent.focus();
+        return;
+      }
+      const body={content,explanation:questionExplanation.value,difficulty:questionDifficulty.value};
+      if(questionAnswer.value) body.correctOptionId=Number(questionAnswer.value);
+      submitQuestionRequest(path,"PUT",body,response=>finishQuestionAction(response,action));
+    } else if(action.previewId){
+      submitQuestionRequest(`${path}/regenerate/confirm`,"POST",{previewQuestionId:action.previewId},
+        response=>finishQuestionAction(response,action));
     } else {
-      const q=cur.qs[i];
-      const t=prompt("Sửa nội dung câu hỏi:",q.content);
-      if(!t||!t.trim()) return;
-      try{
-        const response=await requestApi("/api/ai/questions/"+q.id,{
-          method:"PUT",
-          body:JSON.stringify({
-            content:t.trim(),
-            explanation:q.explanation,
-            difficulty:q.difficulty,
-            options:q.options
-          })
-        });
-        cur.qs[i]=response.data;
-        renderCur();
-        toast(response.message||"Đã cập nhật câu hỏi");
-      }catch(error){toast(error.message);}
+      submitQuestionRequest(`${path}/regenerate`,"POST",{difficulty:questionDifficulty.value},response=>{
+        const {previewQuestionId,previewQuestion}=response.data;
+        action.previewId=previewQuestionId;
+        $("aiQuestionDifficultyField").hidden=true;
+        questionPreview.innerHTML=qHTML(previewQuestion,action.index,true);
+        questionPreview.hidden=false;
+        $("aiQuestionTitle").textContent=`Xem trước câu hỏi ${action.index+1}`;
+        submitQuestion.textContent="Dùng câu mới";
+        cancelQuestion.textContent="Giữ câu cũ";
+        questionPreview.focus();
+      });
     }
   });
+
+  function cancelQuestionAction(){
+    if(cancelQuestion.disabled||!questionAction) return;
+    const action=questionAction;
+    if(!action.previewId){
+      questionDialog.close();
+      return;
+    }
+    const path=`/api/ai/questions/${action.question.id}/regenerate/reject?previewQuestionId=${action.previewId}`;
+    submitQuestionRequest(path,"POST",undefined,response=>finishQuestionAction(response,action));
+  }
+
+  cancelQuestion.addEventListener("click",cancelQuestionAction);
+  questionDialog.addEventListener("cancel",event=>{
+    event.preventDefault();
+    cancelQuestionAction();
+  });
+  questionDialog.addEventListener("close",()=>{if(!questionDialog.open) questionAction=null;});
   $("aiSave").addEventListener("click",async ()=>{
     if(!cur || !cur.id) return toast("Chưa có bộ câu hỏi để lưu");
     const name=prompt("Tên bộ câu hỏi:",cur.name); if(!name||!name.trim()) return;
@@ -2495,6 +2657,7 @@ document.addEventListener("DOMContentLoaded", function () {
       <div class="qnav" style="justify-content:flex-end"><button class="btn-submit" id="qClose">Đóng</button></div>`;
   }
 
+  window.dispatchEvent(new CustomEvent("smartedu:student-ready", {detail: {request, requestApi}}));
   ready=true; onPage((location.hash||"").replace("#",""));
 });
 </script>

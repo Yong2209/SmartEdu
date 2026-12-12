@@ -1,0 +1,14 @@
+**
+!Dockerfile
+!Be/
+!Be/demo/
+!Be/demo/pom.xml
+!Be/demo/src/
+!Be/demo/src/main/
+!Be/demo/src/main/**
+!Fe/
+!Fe/*.html
+!Fe/*.js
+!Fe/outputs/
+!Fe/outputs/smartedu-schedule-sample/
+!Fe/outputs/smartedu-schedule-sample/thoi-khoa-bieu-mau.xlsx

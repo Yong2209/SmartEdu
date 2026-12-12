@@ -90,6 +90,7 @@ public class AiDtos {
         private String explanation;
         private String difficulty;
         private String correctAnswer;
+        private Long correctOptionId;
         @Valid
         private List<OptionDto> options;
     }

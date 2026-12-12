@@ -231,6 +231,14 @@
             color: #b42318;
         }
 
+        .register-field input[aria-invalid="true"] {
+            border-color: #b42318;
+        }
+
+        .register-field .auth-otp-status {
+            margin-top: 6px;
+        }
+
         .auth-otp-actions {
             display: flex;
             align-items: center;
@@ -1819,7 +1827,8 @@
                 <div class="register-field">
                     <label for="registerName">Họ và tên</label>
                     <input id="registerName" name="name" type="text" autocomplete="name" placeholder="Nhập họ và tên"
-                        required>
+                        aria-describedby="registerNameError" required>
+                    <p class="auth-otp-status error" id="registerNameError" role="alert" hidden></p>
                 </div>
 
                 <div class="register-field">
@@ -1831,7 +1840,8 @@
                 <div class="register-field">
                     <label for="registerPhone">Số điện thoại</label>
                     <input id="registerPhone" name="phone" type="tel" autocomplete="tel"
-                        placeholder="Nhập số điện thoại" required>
+                        placeholder="Nhập số điện thoại" aria-describedby="registerPhoneError" required>
+                    <p class="auth-otp-status error" id="registerPhoneError" role="alert" hidden></p>
                 </div>
 
                 <div class="register-field">
@@ -1874,6 +1884,7 @@
             <button class="register-submit" type="submit">
                 Đăng ký tài khoản
             </button>
+            <p class="auth-otp-status" id="registerStatus" role="alert" hidden></p>
             </div>
         </form>
 
@@ -2378,6 +2389,7 @@
                 <button class="submit-button" type="submit">
                     Đăng nhập
                 </button>
+                <p class="auth-otp-status" id="loginStatus" role="alert" hidden></p>
 
             </form>
 
@@ -2410,7 +2422,7 @@
 
             // ================= ELEMENTS =================
 
-            const API_BASE_URL = window.SMARTEDU_API_BASE_URL || "http://localhost:8080";
+            const API_BASE_URL = window.SMARTEDU_API_BASE_URL || (location.protocol === "file:" || (["localhost", "127.0.0.1"].includes(location.hostname) && location.port !== "8080") ? "http://localhost:8080" : location.origin);
 
             const loginOverlay = document.getElementById("loginOverlay");
             const registerOverlay = document.getElementById("registerOverlay");
@@ -2427,8 +2439,13 @@
             const recoveryForm = document.getElementById("recoveryForm");
 
             const loginUsername = document.getElementById("loginUsername");
+            const loginStatus = document.getElementById("loginStatus");
             const confirmPassword = document.getElementById("confirmPassword");
 
+            const registerStatus = document.getElementById("registerStatus");
+            const registerName = document.getElementById("registerName");
+            const registerPhone = document.getElementById("registerPhone");
+            const registerFields = new Map([["fullName", registerName], ["phone", registerPhone]]);
             const recoveryEmail = document.getElementById("recoveryEmail");
             const recoveryStatus = document.getElementById("recoveryStatus");
             const registerDetailsStep = document.getElementById("registerDetailsStep");
@@ -2448,6 +2465,23 @@
                 element.textContent = message || "";
                 element.hidden = !message;
                 element.classList.toggle("error", Boolean(isError));
+            }
+
+            function setRegistrationFieldError(input, message) {
+                const status = document.getElementById(input.getAttribute("aria-describedby"));
+                input.setAttribute("aria-invalid", String(Boolean(message)));
+                setAuthStatus(status, message, Boolean(message));
+            }
+
+            function showRegistrationErrors(errors) {
+                const fieldErrors = new Map(errors.map(({ field, message }) => [field, message]));
+                for (const [field, input] of registerFields) {
+                    setRegistrationFieldError(input, fieldErrors.get(field));
+                }
+                const generalMessage = errors.filter(({ field }) => !registerFields.has(field))
+                    .map(({ message }) => message).join(" ");
+                setAuthStatus(registerStatus, generalMessage, true);
+                registerForm.querySelector('[aria-invalid="true"]')?.focus();
             }
 
             function startOtpCooldown(button, seconds) {
@@ -2484,35 +2518,32 @@
 
             async function requestApi(path, options) {
                 const accessToken = localStorage.getItem("smartedu_access_token");
-                const response = await fetch(API_BASE_URL + path, {
-                    headers: {
-                        "Content-Type": "application/json",
-                        ...(accessToken ? { "Authorization": "Bearer " + accessToken } : {}),
-                        ...(options && options.headers ? options.headers : {})
-                    },
-                    ...options
-                });
+                let response;
+                try {
+                    response = await fetch(API_BASE_URL + path, {
+                        headers: {
+                            "Content-Type": "application/json",
+                            ...(accessToken ? { "Authorization": "Bearer " + accessToken } : {}),
+                            ...(options && options.headers ? options.headers : {})
+                        },
+                        ...options
+                    });
+                } catch {
+                    throw new Error("Không thể kết nối với máy chủ SmartEdu. Vui lòng thử lại sau.");
+                }
 
                 const payload = await response.json().catch(function () {
                     return {};
                 });
 
-                if (!response.ok) {
-                    const fieldErrors = Array.isArray(payload.fieldErrors)
-                        ? payload.fieldErrors.map(function (error) {
-                            return error.field + ": " + error.message;
-                        }).join("\n")
-                        : "";
-                    const error = new Error(fieldErrors || payload.message || "Không thể kết nối với máy chủ.");
+                if (!response.ok || payload?.success !== true) {
+                    const error = new Error(payload?.message || "Máy chủ SmartEdu không trả về phản hồi hợp lệ.");
+                    error.fieldErrors = Array.isArray(payload?.fieldErrors) ? payload.fieldErrors : [];
                     error.status = response.status;
                     throw error;
                 }
 
                 return payload;
-            }
-
-            function showApiError(error) {
-                alert(error instanceof Error ? error.message : "Đã xảy ra lỗi khi kết nối với máy chủ.");
             }
 
             // ================= POPUP MANAGEMENT =================
@@ -2536,6 +2567,7 @@
                 loginOverlay.setAttribute("aria-hidden", "false");
 
                 document.body.classList.add("login-modal-open");
+                setAuthStatus(loginStatus, "", false);
 
                 setTimeout(function () {
                     loginUsername.focus();
@@ -2609,10 +2641,28 @@
             });
 
             // Kiểm tra form đăng ký
+            for (const input of registerFields.values()) {
+                input.addEventListener("input", function () {
+                    setRegistrationFieldError(input, "");
+                });
+            }
+
             registerForm.addEventListener("submit", async function (event) {
                 event.preventDefault();
 
+                const fullName = registerName.value.trim();
+                const phone = registerPhone.value.trim();
                 const password = document.getElementById("registerPassword");
+                const errors = [];
+
+                if (/\p{Nd}/u.test(fullName)) {
+                    errors.push({ field: "fullName", message: "Họ và tên không được chứa chữ số." });
+                }
+                if (!/^\+?[0-9(). -]*[0-9][0-9(). -]*$/.test(phone)) {
+                    errors.push({ field: "phone", message: "Số điện thoại không hợp lệ. Vui lòng nhập số và không dùng chữ cái." });
+                }
+                showRegistrationErrors(errors);
+                if (errors.length) return;
 
                 if (password.value !== confirmPassword.value) {
                     confirmPassword.setCustomValidity("Mật khẩu nhập lại không khớp.");
@@ -2628,9 +2678,9 @@
                     const response = await requestApi("/api/auth/register", {
                         method: "POST",
                         body: JSON.stringify({
-                            fullName: document.getElementById("registerName").value.trim(),
+                            fullName,
                             email: document.getElementById("registerEmail").value.trim(),
-                            phone: document.getElementById("registerPhone").value.trim(),
+                            phone,
                             gender: document.getElementById("registerGender").value,
                             address: document.getElementById("registerAddress").value.trim(),
                             password: password.value
@@ -2646,8 +2696,7 @@
                     startOtpCooldown(document.getElementById("resendRegisterOtp"), response.data?.resendAfterSeconds || 60);
                     registerOtpInput.focus();
                 } catch (error) {
-                    if (!registerOtpStep.hidden) showOtpRequestError(registerOtpStatus, document.getElementById("resendRegisterOtp"), error);
-                    else showApiError(error);
+                    showRegistrationErrors(error.fieldErrors?.length ? error.fieldErrors : [{ message: error.message }]);
                 } finally {
                     submitButton.disabled = false;
                     submitButton.textContent = "Đăng ký tài khoản";
@@ -2743,11 +2792,13 @@
             // Xử lý gửi yêu cầu khôi phục
             recoveryForm.addEventListener("submit", async function (event) {
                 event.preventDefault();
+                if (recoveryOtpRequested) return;
 
                 const email = recoveryEmail.value.trim();
                 const submitButton = recoveryForm.querySelector("button[type='submit']");
                 submitButton.disabled = true;
                 submitButton.textContent = "Đang gửi...";
+                setAuthStatus(recoveryStatus, "", false);
 
                 try {
                     const response = await requestApi("/api/auth/forgot-password", {
@@ -2758,11 +2809,12 @@
                     recoveryEmailStep.hidden = true;
                     recoveryOtpStep.hidden = false;
                     recoveryOtpInput.value = "";
-                    setAuthStatus(recoveryStatus, response.message || "Nếu email tồn tại, mã OTP đã được gửi. Hãy kiểm tra hộp thư đến và thư rác.", false);
+                    setAuthStatus(recoveryStatus, response.message, false);
                     startOtpCooldown(document.getElementById("resendRecoveryOtp"), response.data?.resendAfterSeconds || 60);
                     recoveryOtpInput.focus();
                 } catch (error) {
                     setAuthStatus(recoveryStatus, error.message || "Không thể gửi mã khôi phục.", true);
+                    if (error.status === 404) recoveryEmail.focus();
                 } finally {
                     submitButton.disabled = false;
                     submitButton.textContent = "Gửi yêu cầu khôi phục";
@@ -2778,10 +2830,16 @@
                         method: "POST",
                         body: JSON.stringify({ email: recoveryEmail.value.trim() })
                     });
-                    setAuthStatus(recoveryStatus, response.message || "Nếu email tồn tại, mã OTP đã được gửi.", false);
+                    setAuthStatus(recoveryStatus, response.message, false);
                     recoveryOtpInput.value = "";
                     startOtpCooldown(button, response.data?.resendAfterSeconds || 60);
                 } catch (error) {
+                    if (error.status === 404) {
+                        recoveryOtpRequested = false;
+                        recoveryEmailStep.hidden = false;
+                        recoveryOtpStep.hidden = true;
+                        recoveryEmail.focus();
+                    }
                     showOtpRequestError(recoveryStatus, button, error);
                     if (!button.disabled) button.textContent = "Gửi lại mã OTP";
                 } finally {
@@ -2868,13 +2926,14 @@
                 const password = document.getElementById("loginPassword").value;
 
                 if (!username || !password) {
-                    alert("Vui lòng nhập đầy đủ thông tin đăng nhập.");
+                    setAuthStatus(loginStatus, "Vui lòng nhập đầy đủ thông tin đăng nhập.", true);
                     return;
                 }
 
                 const submitButton = loginForm.querySelector("button[type='submit']");
                 submitButton.disabled = true;
                 submitButton.textContent = "Đang đăng nhập...";
+                setAuthStatus(loginStatus, "", false);
 
                 try {
                     const response = await requestApi("/api/auth/login", {
@@ -2899,7 +2958,7 @@
                         ? "admin.html"
                         : "user_edit.html");
                 } catch (error) {
-                    showApiError(error);
+                    setAuthStatus(loginStatus, error.message, true);
                 } finally {
                     submitButton.disabled = false;
                     submitButton.textContent = "Đăng nhập";

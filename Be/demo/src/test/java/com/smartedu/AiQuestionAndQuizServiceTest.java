@@ -297,8 +297,8 @@ class AiQuestionAndQuizServiceTest {
         qs.getQuestions().add(tfQ);
 
         when(questionSetRepository.findById(300L)).thenReturn(Optional.of(qs));
-        when(questionRepository.findById(mcQ.getId())).thenReturn(Optional.of(mcQ));
-        when(questionRepository.findById(tfQ.getId())).thenReturn(Optional.of(tfQ));
+        when(questionRepository.findByIdForUpdate(mcQ.getId())).thenReturn(Optional.of(mcQ));
+        when(questionRepository.findByIdForUpdate(tfQ.getId())).thenReturn(Optional.of(tfQ));
         when(questionRepository.save(any(Question.class))).thenAnswer(inv -> inv.getArgument(0));
 
         // Ownership check
@@ -339,6 +339,37 @@ class AiQuestionAndQuizServiceTest {
                 .isEqualTo("Sai");
     }
 
+    @Test
+    void correctOptionCanChangeInBothQuestionTypesWithoutReplacingOptions() {
+        QuestionSet set = buildQuestionSet(owner, 390L, "SAVED", 1);
+        Question multipleChoice = set.getQuestions().getFirst();
+        Question trueFalse = buildTrueFalseQuestion(set, 391L, 2);
+        when(questionRepository.save(any(Question.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        for (Question question : List.of(multipleChoice, trueFalse)) {
+            when(questionRepository.findByIdForUpdate(question.getId())).thenReturn(Optional.of(question));
+            List<Long> originalIds = question.getOptions().stream().map(QuestionOption::getId).toList();
+            UpdateQuestionRequest request = new UpdateQuestionRequest();
+            request.setContent(question.getContent());
+            request.setDifficulty("HARD");
+            request.setCorrectOptionId(originalIds.getLast());
+
+            QuestionDto updated = aiService.updateQuestion(owner, question.getId(), request);
+
+            assertThat(updated.getDifficulty()).isEqualTo("HARD");
+            assertThat(updated.getOptions()).extracting(OptionDto::getId).containsExactlyElementsOf(originalIds);
+            assertThat(updated.getOptions()).filteredOn(OptionDto::getIsCorrect)
+                    .extracting(OptionDto::getId).containsExactly(originalIds.getLast());
+
+            request.setCorrectOptionId(-1L);
+            assertThatThrownBy(() -> aiService.updateQuestion(owner, question.getId(), request))
+                    .isInstanceOf(BusinessException.class)
+                    .hasMessage("Đáp án được chọn không thuộc câu hỏi này.");
+            assertThat(question.getOptions()).filteredOn(QuestionOption::getIsCorrect)
+                    .extracting(QuestionOption::getId).containsExactly(originalIds.getLast());
+        }
+    }
+
     // PB14: Regenerate preview -> reject keeps old; confirm replaces only selected question
     @Test
     void pb14_regeneratePreviewRejectAndConfirm() {
@@ -351,6 +382,7 @@ class AiQuestionAndQuizServiceTest {
         String originalQ2Content = q2.getContent();
 
         when(questionRepository.findById(q1.getId())).thenReturn(Optional.of(q1));
+        when(questionRepository.findByIdForUpdate(q1.getId())).thenReturn(Optional.of(q1));
         when(contentRepository.findByLearningMaterialId(10L)).thenReturn(Optional.of(content));
         when(questionRepository.findByReplacesQuestionIdAndQuestionStatus(q1.getId(), "PENDING_REPLACEMENT"))
                 .thenReturn(List.of());
@@ -370,6 +402,8 @@ class AiQuestionAndQuizServiceTest {
 
         RegeneratePreviewResponse previewRes = (RegeneratePreviewResponse) aiService.regenerateQuestion(owner, q1.getId(), req);
         assertThat(previewRes.getPreviewQuestion().getContent()).isEqualTo("Câu hỏi thay thế mới hoàn toàn");
+        assertThat(previewRes.getPreviewQuestion().getDifficulty()).isEqualTo("HARD");
+        assertThat(aiService.lastPrompt).contains("Tạo câu hỏi ở độ khó HARD", "\"difficulty\":\"HARD\"");
         assertThat(q1.getContent()).isEqualTo(originalQ1Content); // old question NOT overwritten yet
 
         // Prepare preview entity in repo for reject/confirm

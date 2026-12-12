@@ -10,11 +10,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.smartedu.modules.academic_management.dto.AcademicDtos.CourseDto;
 import com.smartedu.modules.academic_management.dto.AcademicDtos.CourseSectionDto;
 import com.smartedu.modules.academic_management.service.AcademicCatalogService;
 import com.smartedu.modules.academic_management.repository.SemesterRepository;
+import com.smartedu.modules.ai_integration.dto.AiDtos.UpdateQuestionRequest;
+import com.smartedu.modules.ai_integration.entity.Question;
+import com.smartedu.modules.ai_integration.entity.QuestionOption;
+import com.smartedu.modules.ai_integration.entity.QuestionSet;
+import com.smartedu.modules.ai_integration.service.AiQuestionService;
 import com.smartedu.modules.schedule_management.repository.SavedScheduleRepository;
 import com.smartedu.modules.schedule_management.service.WeeklyScheduleService;
 import com.smartedu.common.security.CurrentUserResolver;
@@ -44,8 +50,41 @@ class SmartEduApplicationTests {
     @Autowired
     private WeeklyScheduleService weeklyScheduleService;
 
+    @Autowired
+    private AiQuestionService aiQuestionService;
+
     @Test
     void contextLoads() {
+    }
+
+    @Test
+    @Transactional
+    void changingAQuestionAnswerPersistsWithoutReplacingOptions() {
+        var owner = userRepository.findAll().stream().findFirst().orElseThrow();
+        var set = QuestionSet.builder().user(owner).title("AI answer integration check").build();
+        entityManager.persist(set);
+        var question = Question.builder().questionSet(set).questionType("TRUE_FALSE")
+                .content("Nội dung kiểm thử").displayOrder(1).build();
+        var oldAnswer = QuestionOption.builder().question(question).optionLabel("A").displayOrder(1)
+                .content("Đúng").isCorrect(true).build();
+        var newAnswer = QuestionOption.builder().question(question).optionLabel("B").displayOrder(2)
+                .content("Sai").isCorrect(false).build();
+        question.getOptions().addAll(List.of(oldAnswer, newAnswer));
+        entityManager.persist(question);
+        entityManager.flush();
+        entityManager.clear();
+
+        var update = new UpdateQuestionRequest();
+        update.setContent(question.getContent());
+        update.setDifficulty("HARD");
+        update.setCorrectOptionId(newAnswer.getId());
+        aiQuestionService.updateQuestion(owner, question.getId(), update);
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(entityManager.find(QuestionOption.class, oldAnswer.getId()).getIsCorrect()).isFalse();
+        assertThat(entityManager.find(QuestionOption.class, newAnswer.getId()).getIsCorrect()).isTrue();
+        assertThat(entityManager.find(Question.class, question.getId()).getDifficulty()).isEqualTo("HARD");
     }
 
     @Test

@@ -1,4 +1,4 @@
-const API_BASE_URL = window.SMARTEDU_API_BASE_URL || "http://localhost:8080";
+const API_BASE_URL = window.SMARTEDU_API_BASE_URL || (location.protocol === "file:" || (["localhost", "127.0.0.1"].includes(location.hostname) && location.port !== "8080") ? "http://localhost:8080" : location.origin);
 const accessToken = localStorage.getItem("smartedu_access_token");
 let sessionUser = null;
 try { sessionUser = JSON.parse(localStorage.getItem("smartedu_user") || "null"); } catch (_) {}

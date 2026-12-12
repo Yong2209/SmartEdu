@@ -63,12 +63,8 @@ public class PasswordResetService {
 
     @Transactional
     public OtpDeliveryResponse requestReset(ForgotPasswordRequest request) {
-        var userOptional = userRepository.findByEmail(request.email().trim().toLowerCase());
-        if (userOptional.isEmpty()) {
-            return new OtpDeliveryResponse(otpResendIntervalSeconds);
-        }
-
-        User user = userOptional.get();
+        User user = userRepository.findByEmail(request.email().trim().toLowerCase())
+                .orElseThrow(() -> new BusinessException("Email này chưa được đăng ký.", HttpStatus.NOT_FOUND));
         int secondsToWait = tokenRepository.findTopByUserIdOrderByCreatedAtDesc(user.getId())
                 .map(token -> secondsUntilResend(token.getCreatedAt()))
                 .orElse(0);
