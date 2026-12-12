@@ -1,10 +1,10 @@
 package com.smartedu.modules.authentication.client;
 
 import java.nio.charset.StandardCharsets;
-import java.util.List;
+import java.net.http.HttpClient;
 import java.util.Map;
 
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.mail.MailSendException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -21,15 +21,21 @@ import org.springframework.stereotype.Component;
 @Component
 public class EmailVerificationClient {
 
-    @Value("${SMARTEDU_BREVO_API_KEY:}")
-    private String brevoKey = "";
+    @Value("${SMARTEDU_SCRIPT_URL:}")
+    private String scriptUrl = "";
 
-    private final RestClient brevo = createBrevoClient();
+    @Value("${SMARTEDU_SCRIPT_SECRET:}")
+    private String scriptSecret = "";
 
-    private static RestClient createBrevoClient() {
-        var factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(5000);
-        factory.setReadTimeout(10000);
+    private final RestClient script = createScriptClient();
+
+    private static RestClient createScriptClient() {
+        // ContentService redirects POST to a one-time GET on script.googleusercontent.com.
+        var http = HttpClient.newBuilder()
+                .connectTimeout(java.time.Duration.ofSeconds(8))
+                .followRedirects(HttpClient.Redirect.NORMAL).build();
+        var factory = new JdkClientHttpRequestFactory(http);
+        factory.setReadTimeout(25000);
         return RestClient.builder().requestFactory(factory).build();
     }
 
@@ -53,7 +59,7 @@ public class EmailVerificationClient {
         sendCode(
                 recipient,
                 otp,
-                "Mã xác thực email SmartEdu",
+                "verify", "Mã xác thực email SmartEdu",
                 "Xác thực địa chỉ email",
                 otpExpirationMinutes,
                 "Nhập mã này vào cửa sổ xác thực đang mở trong SmartEdu để kích hoạt tài khoản."
@@ -64,7 +70,7 @@ public class EmailVerificationClient {
         sendCode(
                 recipient,
                 otp,
-                "Mã OTP khôi phục mật khẩu SmartEdu",
+                "reset", "Mã OTP khôi phục mật khẩu SmartEdu",
                 "Khôi phục mật khẩu",
                 passwordResetExpirationMinutes,
                 "Nhập mã này cùng mật khẩu mới trong cửa sổ khôi phục SmartEdu. Nếu bạn không yêu cầu, hãy bỏ qua email này."
@@ -74,34 +80,34 @@ public class EmailVerificationClient {
     private void sendCode(
             String recipient,
             String otp,
-            String subject,
+            String action, String subject,
             String heading,
             int expirationMinutes,
             String instruction
     ) {
-        if (fromAddress.isBlank()) {
-            throw new MailPreparationException("SMARTEDU_MAIL_FROM is not configured.");
-        }
-
-        String html = buildHtml(heading, otp, expirationMinutes, instruction);
-        if (!brevoKey.isBlank()) {
+        if (!scriptUrl.isBlank() || !scriptSecret.isBlank()) {
+            if (!scriptUrl.matches("https://script[.]google[.]com/macros/s/[A-Za-z0-9_-]+/exec")
+                    || scriptSecret.isBlank() || scriptSecret.length() < 32) {
+                throw new MailPreparationException("Incomplete Apps Script configuration.");
+            }
             try {
-                var response = brevo.post().uri("https://api.brevo.com/v3/smtp/email")
-                        .header("api-key", brevoKey.trim())
+                String result = script.post().uri(scriptUrl)
                         .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-                        .body(Map.of("sender", Map.of("name", "SmartEdu", "email", fromAddress),
-                                "to", List.of(Map.of("email", recipient)),
-                                "subject", subject, "htmlContent", html))
-                        .retrieve().toBodilessEntity();
-                if (response.getStatusCode().value() != 201) {
-                    throw new MailSendException("Brevo did not accept the OTP.");
+                        .body(Map.of("secret", scriptSecret, "to", recipient, "code", otp,
+                                "action", action, "minutes", expirationMinutes))
+                        .retrieve().body(String.class);
+                if (!"SMARTEDU_OK".equals(result)) {
+                    throw new MailSendException("OTP delivery was not confirmed.");
                 }
             } catch (RestClientException ex) {
-                // Provider responses can contain recipient details. Never propagate them.
-                throw new MailSendException("Could not send OTP through Brevo.");
+                throw new MailSendException("Could not send OTP through Apps Script.");
             }
             return;
         }
+        if (fromAddress.isBlank()) {
+            throw new MailPreparationException("SMARTEDU_MAIL_FROM is not configured.");
+        }
+        String html = buildHtml(heading, otp, expirationMinutes, instruction);
 
         MimeMessage message = mailSender.createMimeMessage();
         try {
