@@ -1,6 +1,13 @@
 package com.smartedu.modules.authentication.client;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.mail.MailSendException;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
@@ -13,6 +20,18 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class EmailVerificationClient {
+
+    @Value("${SMARTEDU_BREVO_API_KEY:}")
+    private String brevoKey = "";
+
+    private final RestClient brevo = createBrevoClient();
+
+    private static RestClient createBrevoClient() {
+        var factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(5000);
+        factory.setReadTimeout(10000);
+        return RestClient.builder().requestFactory(factory).build();
+    }
 
     private final JavaMailSender mailSender;
     private final String fromAddress;
@@ -64,6 +83,26 @@ public class EmailVerificationClient {
             throw new MailPreparationException("SMARTEDU_MAIL_FROM is not configured.");
         }
 
+        String html = buildHtml(heading, otp, expirationMinutes, instruction);
+        if (!brevoKey.isBlank()) {
+            try {
+                var response = brevo.post().uri("https://api.brevo.com/v3/smtp/email")
+                        .header("api-key", brevoKey.trim())
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .body(Map.of("sender", Map.of("name", "SmartEdu", "email", fromAddress),
+                                "to", List.of(Map.of("email", recipient)),
+                                "subject", subject, "htmlContent", html))
+                        .retrieve().toBodilessEntity();
+                if (response.getStatusCode().value() != 201) {
+                    throw new MailSendException("Brevo did not accept the OTP.");
+                }
+            } catch (RestClientException ex) {
+                // Provider responses can contain recipient details. Never propagate them.
+                throw new MailSendException("Could not send OTP through Brevo.");
+            }
+            return;
+        }
+
         MimeMessage message = mailSender.createMimeMessage();
         try {
             MimeMessageHelper helper = new MimeMessageHelper(
@@ -74,7 +113,7 @@ public class EmailVerificationClient {
             helper.setFrom(fromAddress, "SmartEdu");
             helper.setTo(recipient);
             helper.setSubject(subject);
-            helper.setText(buildHtml(heading, otp, expirationMinutes, instruction), true);
+            helper.setText(html, true);
         } catch (MessagingException | java.io.UnsupportedEncodingException exception) {
             throw new MailPreparationException("Could not prepare the SmartEdu OTP email.", exception);
         }

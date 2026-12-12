@@ -933,10 +933,11 @@ public class AiQuestionService {
                 "contents", List.of(Map.of("parts", List.of(Map.of("text", prompt))))
         );
 
-        String url = "https://generativelanguage.googleapis.com/v1beta/models/" + aiModel + ":generateContent?key=" + aiApiKey;
+        String url = "https://generativelanguage.googleapis.com/v1beta/models/" + aiModel + ":generateContent";
         HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofMillis(aiTimeoutMs)).build();
         HttpRequest httpRequest = HttpRequest.newBuilder()
                 .uri(URI.create(url))
+                .header("x-goog-api-key", aiApiKey.trim())
                 .timeout(Duration.ofMillis(aiTimeoutMs))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
@@ -944,7 +945,7 @@ public class AiQuestionService {
 
         HttpResponse<String> response = client.send(httpRequest, HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() >= 400) {
-            throw new RuntimeException("Gemini API HTTP " + response.statusCode() + ": " + response.body());
+            throw new RuntimeException("Gemini API HTTP " + response.statusCode());
         }
         return response.body();
     }
