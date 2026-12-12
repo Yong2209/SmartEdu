@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: smartedu-web
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeployTrigger: off
+    envVars:
+      - key: SMARTEDU_DB_URL
+        sync: false
+      - key: SMARTEDU_DB_USERNAME
+        sync: false
+      - key: SMARTEDU_DB_PASSWORD
+        sync: false
+      - key: SMARTEDU_JWT_SECRET
+        generateValue: true
+      - key: JAVA_TOOL_OPTIONS
+        value: "-Xmx256m -Xss512k -XX:ActiveProcessorCount=1"
+      - key: SPRINGDOC_API_DOCS_ENABLED
+        value: "false"
+      - key: SPRINGDOC_SWAGGER_UI_ENABLED
+        value: "false"

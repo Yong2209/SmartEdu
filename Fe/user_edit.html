@@ -1,0 +1,2666 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SmartEdu - Không gian học tập</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --primary:#5548d7;--primary-dark:#4437c0;--text:#182137;--muted:#77819b;
+  --bg:#fafaff;--border:#e6e7f1;--sidebar:#2e2670;
+  --sidebar-w:230px;
+  --header-h:64px;
+}
+html,body{height:100%}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);overflow:hidden;font-size:14px}
+button,input,select{font-family:inherit}
+a{text-decoration:none;color:inherit}
+body.modal-open{overflow:hidden}
+
+/* ============ LAYOUT ============ */
+.app{display:flex;height:100vh}
+.sidebar{
+  width:var(--sidebar-w);flex:0 0 var(--sidebar-w);height:100vh;
+  background:linear-gradient(180deg,#31287a,#2a2263);color:#fff;
+  display:flex;flex-direction:column;z-index:20;
+}
+.main{flex:1;min-width:0;display:flex;flex-direction:column;height:100vh}
+.content{flex:1;overflow-y:auto;padding:28px 32px 48px;scroll-behavior:smooth}
+
+/* ============ SIDEBAR ============ */
+.brand{
+  height:var(--header-h);display:flex;align-items:center;gap:10px;padding:0 20px;
+  border-bottom:1px solid rgba(255,255,255,.1);
+}
+.brand-icon{width:34px;height:34px;border-radius:10px;background:#fff;color:var(--primary);display:grid;place-items:center}
+.brand-icon svg{width:19px;height:19px}
+.brand-name{font-size:19px;font-weight:700;letter-spacing:-.5px}
+.nav-label{padding:20px 22px 10px;font-size:10px;font-weight:700;letter-spacing:1.5px;color:#9a93d8}
+.nav{padding:0 10px;display:flex;flex-direction:column;gap:4px}
+.nav button{
+  position:relative;display:flex;align-items:center;gap:12px;width:100%;height:42px;padding:0 14px;
+  border:0;border-radius:10px;background:transparent;color:#d5d1f5;
+  font-size:14px;font-weight:500;cursor:pointer;text-align:left;transition:.2s;
+}
+.nav button svg{width:18px;height:18px;flex:0 0 18px}
+.nav button:hover{background:rgba(255,255,255,.07);color:#fff}
+.nav button.active{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
+.nav button.active::after{
+  content:"";position:absolute;right:-10px;top:9px;bottom:9px;width:3.5px;border-radius:4px 0 0 4px;background:#8d84ed;
+}
+
+/* ============ HEADER / TOPBAR ============ */
+.topbar{
+  height:var(--header-h);flex:0 0 var(--header-h);background:#fff;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:flex-end;gap:14px;padding:0 32px;position:relative;z-index:15;
+}
+.icon-btn{position:relative;width:36px;height:36px;border:0;border-radius:10px;background:transparent;color:#5b6479;display:grid;place-items:center;cursor:pointer}
+.icon-btn:hover{background:#f4f3ff;color:var(--primary)}
+.icon-btn svg{width:20px;height:20px}
+.icon-btn .dot{position:absolute;top:8px;right:9px;width:6px;height:6px;border-radius:50%;background:#ef4444}
+.topbar-divider{width:1px;height:28px;background:var(--border)}
+
+.user-menu{position:relative}
+.user-trigger{
+  display:flex;align-items:center;gap:10px;padding:4px 8px;border:0;background:transparent;border-radius:10px;cursor:pointer;text-align:left;
+}
+.user-trigger:hover{background:#f7f7fc}
+.avatar{width:34px;height:34px;border-radius:50%;background:#e3e0ff;color:#6659ca;display:grid;place-items:center;font-size:12px;font-weight:700}
+.user-info strong{display:block;font-size:13px;font-weight:600;color:#273047}
+.user-info small{display:block;margin-top:1px;font-size:11px;color:#8992a8}
+.user-trigger .chev{width:16px;height:16px;color:#8992a8;transition:transform .2s}
+.user-menu.open .chev{transform:rotate(180deg)}
+.dropdown{
+  position:absolute;top:calc(100% + 8px);right:0;min-width:200px;padding:6px;background:#fff;
+  border:1px solid var(--border);border-radius:12px;box-shadow:0 14px 35px rgba(40,43,82,.15);
+  opacity:0;visibility:hidden;transform:translateY(-6px);transition:.18s;
+}
+.user-menu.open .dropdown{opacity:1;visibility:visible;transform:none}
+.dropdown button{
+  display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;border:0;border-radius:8px;
+  background:transparent;color:#303951;font-size:13px;font-weight:500;cursor:pointer;text-align:left;
+}
+.dropdown button svg{width:17px;height:17px;color:#7a84a0}
+.dropdown button:hover{background:#f4f3ff;color:var(--primary)}
+.dropdown button:hover svg{color:var(--primary)}
+.dropdown hr{border:0;height:1px;background:var(--border);margin:5px 4px}
+.dropdown .danger:hover{background:#fff1f1;color:#dc2626}
+.dropdown .danger:hover svg{color:#dc2626}
+
+/* ============ PAGES ============ */
+.page{display:none;max-width:1400px;margin:0 auto}
+.page.active{display:block;animation:fade .25s ease-out}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:24px;flex-wrap:wrap}
+.eyebrow{font-size:11px;font-weight:700;letter-spacing:1.8px;color:var(--primary);margin-bottom:8px}
+.page-title{font-size:28px;font-weight:600;letter-spacing:-.8px;color:#182137}
+.page-sub{margin-top:6px;color:var(--muted);font-size:14px}
+
+.btn-primary{
+  display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border:0;border-radius:11px;
+  background:var(--primary);color:#fff;font-size:14px;font-weight:600;cursor:pointer;
+  box-shadow:0 8px 18px rgba(85,72,215,.22);transition:.2s;white-space:nowrap;
+}
+.btn-primary:hover{background:var(--primary-dark);transform:translateY(-1px)}
+.btn-primary svg{width:18px;height:18px}
+
+/* toolbar */
+.toolbar{display:flex;align-items:center;gap:12px;padding:14px 16px;margin-bottom:20px;background:#fff;border:1px solid var(--border);border-radius:14px}
+.search-box{position:relative;flex:0 1 260px}
+.search-box svg{position:absolute;left:14px;top:50%;width:16px;height:16px;transform:translateY(-50%);color:#8992a8}
+.search-box input{width:100%;height:38px;padding:0 14px 0 38px;border:1px solid #e1e4ee;border-radius:10px;outline:0;font-size:13px;color:var(--text)}
+.search-box input:focus,.select:focus{border-color:#8d84ed;box-shadow:0 0 0 3px rgba(85,72,215,.11)}
+.toolbar .spacer{flex:1}
+.select{height:38px;padding:0 12px;border:1px solid #e1e4ee;border-radius:10px;background:#fff;color:#4b5570;font-size:13px;outline:0;cursor:pointer}
+
+/* cards */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px}
+.card{position:relative;background:#fff;border:1px solid var(--border);border-radius:16px;overflow:hidden;transition:.2s}
+.card:hover{box-shadow:0 12px 28px rgba(58,48,122,.09);transform:translateY(-2px)}
+.card-cover{height:136px;display:grid;place-items:center;background:#f5f5fa}
+.file-icon{width:76px;height:94px;border-radius:10px;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;box-shadow:0 8px 18px rgba(0,0,0,.12)}
+.file-icon svg{width:30px;height:30px}
+.file-icon span{font-size:10px;font-weight:800}
+.t-pdf-0{background:linear-gradient(145deg,#3f7fe0,#2f62c4)}
+.t-docx-0{background:linear-gradient(145deg,#7a63d6,#5a45bd)}
+.t-pdf-1{background:linear-gradient(145deg,#2fa57c,#1f8a64)}
+.t-pdf-2{background:linear-gradient(145deg,#e0a23a,#c4821f)}
+.t-pdf-3{background:linear-gradient(145deg,#e0627a,#c2405a)}
+.card-more{position:absolute;top:10px;right:10px}
+.card-more>button{width:36px;height:36px;border:0;border-radius:10px;background:#fff;color:#4b5570;font-size:18px;letter-spacing:1px;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.05)}
+.card-more>button:hover{color:var(--primary)}
+.more-pop{position:absolute;top:42px;right:0;min-width:140px;padding:5px;background:#fff;border:1px solid var(--border);border-radius:10px;box-shadow:0 12px 28px rgba(40,43,82,.15);display:none;z-index:5}
+.card-more.open .more-pop{display:block}
+.more-pop button{display:block;width:100%;padding:8px 10px;border:0;border-radius:7px;background:transparent;text-align:left;font-size:12.5px;color:#303951;cursor:pointer}
+.more-pop button:hover{background:#f4f3ff;color:var(--primary)}
+.more-pop .del:hover{background:#fff1f1;color:#dc2626}
+.card-body{padding:18px}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:20px;font-size:11px;font-weight:600}
+.badge::before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor}
+.badge.done{background:#e6f7f0;color:#19a074}
+.badge.wait{background:#fff4de;color:#d38a10}
+.card-title{margin-top:12px;font-size:15px;font-weight:600;color:#273047;line-height:1.4;word-break:break-word}
+.card-meta{margin-top:8px;font-size:11px;color:#a0a6b6;line-height:1.7}
+.card-actions{display:flex;align-items:center;gap:6px;margin-top:16px}
+.btn-outline{display:inline-flex;align-items:center;gap:7px;padding:8px 12px;border:1px solid #dfe2ec;border-radius:9px;background:#fff;color:#303951;font-size:12px;font-weight:600;cursor:pointer;transition:.18s}
+.btn-outline:hover{border-color:#8d84ed;color:var(--primary);background:#faf9ff}
+.btn-outline svg{width:15px;height:15px}
+.btn-link{display:inline-flex;align-items:center;gap:5px;padding:8px 8px;border:0;background:transparent;color:var(--primary);font-size:12px;font-weight:600;cursor:pointer;border-radius:8px}
+.btn-link:hover{background:#f4f3ff}
+.btn-link svg{width:15px;height:15px}
+
+.add-card{min-height:290px;border:1.5px dashed #d4d7e6;border-radius:16px;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;cursor:pointer;color:var(--text);transition:.2s}
+.add-card:hover{border-color:#8d84ed;background:#f8f7ff}
+.add-card .ic{width:46px;height:46px;border-radius:50%;background:#efedff;color:var(--primary);display:grid;place-items:center}
+.add-card .ic svg{width:20px;height:20px}
+.add-card strong{font-size:14px;font-weight:600}
+.add-card small{font-size:12px;color:#8992a8}
+.empty{grid-column:1/-1;padding:32px;text-align:center;color:var(--muted);font-size:14px}
+
+/* profile */
+.profile-layout{display:grid;grid-template-columns:280px minmax(0,1fr);gap:24px;align-items:start}
+.side-card{padding:24px;background:#fff;border:1px solid var(--border);border-radius:16px;text-align:center}
+.big-avatar{position:relative;width:84px;height:84px;margin:0 auto 14px}
+.big-avatar .face{width:100%;height:100%;border-radius:22px;background:#e3e0ff;color:#5548d7;display:grid;place-items:center;font-size:26px;font-weight:700;overflow:hidden}
+.big-avatar .face img{width:100%;height:100%;object-fit:cover}
+.big-avatar .edit{position:absolute;right:-5px;bottom:-5px;width:28px;height:28px;border:2.5px solid #fff;border-radius:8px;background:var(--primary);color:#fff;display:grid;place-items:center;cursor:pointer}
+.big-avatar .edit:hover{background:var(--primary-dark)}
+.big-avatar .edit svg{width:13px;height:13px}
+.side-card h3{font-size:18px;font-weight:600;color:#273047}
+.side-card .code{margin-top:6px;font-size:12px;color:#8992a8}
+.verified{display:inline-flex;align-items:center;gap:5px;margin-top:12px;padding:5px 12px;border-radius:20px;background:#e6f7f0;color:#19a074;font-size:11px;font-weight:500}
+.verified svg{width:13px;height:13px}
+.tabs{display:flex;flex-direction:column;gap:6px;margin-top:22px;text-align:left}
+.tabs button{height:42px;padding:0 12px;border:0;border-radius:9px;background:transparent;color:#77819b;font-size:13px;font-weight:500;text-align:left;cursor:pointer;transition:.2s}
+.tabs button:hover{background:#f7f7fc;color:var(--primary)}
+.tabs button.active{background:#efedff;color:var(--primary);font-weight:600}
+.panel{background:#fff;border:1px solid var(--border);border-radius:16px;overflow:hidden}
+.panel-head{display:flex;align-items:baseline;gap:12px;padding:20px 24px;border-bottom:1px solid var(--border)}
+.panel-head h3{font-size:16px;font-weight:600;color:#273047}
+.panel-head span{font-size:12px;color:#a0a6b6}
+.panel-body{padding:24px}
+.tab-pane{display:none}.tab-pane.active{display:block;animation:fade .2s ease-out}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px 16px}
+.field label{display:block;margin-bottom:8px;font-size:13px;font-weight:500;color:#252d42}
+.field input,.field select{width:100%;height:44px;padding:0 14px;border:1px solid #e1e4ee;border-radius:10px;outline:0;background:#fff;font-size:14px;color:var(--text)}
+.field input:focus,.field select:focus{border-color:#8d84ed;box-shadow:0 0 0 3px rgba(85,72,215,.11)}
+.field input[disabled]{background:#fafafe;color:#6b7590}
+.field.full{grid-column:1/-1}
+.form-actions{grid-column:1/-1;display:flex;justify-content:flex-end;margin-top:18px}
+.btn-primary.sm{padding:11px 20px;font-size:14px;border-radius:10px}
+.pw-form{max-width:480px;display:flex;flex-direction:column;gap:18px}
+.pw-form .btn-primary{align-self:flex-start;margin-top:2px}
+.field .hint{margin-top:6px;font-size:12px;color:#dc2626;display:none}
+.field .hint.show{display:block}
+
+/* ============ MODALS & TOAST ============ */
+.overlay{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(32,34,55,.52);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.overlay.open{display:flex}
+.modal{width:min(100%,540px);max-height:calc(100vh - 40px);overflow-y:auto;padding:28px;background:#fff;border-radius:18px;box-shadow:0 24px 60px rgba(20,22,42,.25);animation:fade .22s ease-out}
+.material-view-modal{width:min(100%,760px)}
+.material-content{max-height:55vh;overflow:auto;padding:16px;border:1px solid var(--border);border-radius:12px;background:#fafaff;white-space:pre-wrap;line-height:1.75;color:#35405a;font-size:13px}
+.modal-head{position:relative;margin-bottom:20px}
+.modal-brand{font-size:11px;font-weight:700;letter-spacing:1.8px;color:#665ce4;margin-bottom:6px}
+.modal-title{font-size:22px;font-weight:600;letter-spacing:-.5px;color:#252d42}
+.modal-close{position:absolute;top:0;right:0;width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:#7e879c;font-size:22px;cursor:pointer}
+.modal-close:hover{background:#f4f3ff;color:var(--primary)}
+.dropzone{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:180px;padding:18px;
+  border:1.5px dashed #cfd3e6;border-radius:14px;background:#fcfcff;cursor:pointer;text-align:center;transition:.2s;
+}
+.dropzone:hover,.dropzone.drag{border-color:var(--primary);background:#f4f3ff}
+.dropzone.drag{box-shadow:0 0 0 4px rgba(85,72,215,.1)}
+.dropzone .ic{width:46px;height:46px;border-radius:12px;background:#efedff;color:var(--primary);display:grid;place-items:center}
+.dropzone .ic svg{width:22px;height:22px}
+.dropzone strong{font-size:14px;font-weight:600;color:#303951}
+.dropzone small{font-size:12px;color:#8992a8}
+.picked{display:none;align-items:center;gap:12px;padding:12px 14px;margin-top:12px;border:1px solid #dcd9fa;border-radius:10px;background:#f7f6ff}
+.picked.show{display:flex}
+.picked .ficon{width:36px;height:36px;border-radius:8px;background:var(--primary);color:#fff;font-size:10px;font-weight:800;display:grid;place-items:center}
+.picked .fi{flex:1;min-width:0}
+.picked .fi b{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.picked .fi span{font-size:11px;color:var(--muted)}
+.picked button{border:0;background:transparent;color:#8992a8;font-size:18px;cursor:pointer;width:28px;height:28px;border-radius:7px}
+.picked button:hover{background:#fff;color:#dc2626}
+.error{margin-top:10px;color:#dc2626;font-size:12px;display:none}
+.error.show{display:block}
+.modal .field{margin-top:18px}
+.modal .field label{font-size:13px}
+.modal .field input{height:44px;font-size:14px}
+.modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
+.btn-cancel{padding:0 18px;height:42px;border:1px solid #dfe2ec;border-radius:10px;background:#fff;color:#303951;font-size:13.5px;font-weight:600;cursor:pointer}
+.btn-cancel:hover{background:#f7f7fc}
+.btn-submit{padding:0 20px;height:42px;border:0;border-radius:10px;background:var(--primary);color:#fff;font-size:13.5px;font-weight:600;cursor:pointer;box-shadow:0 6px 16px rgba(85,72,215,.22)}
+.btn-submit:hover{background:var(--primary-dark)}
+
+.toast{position:fixed;bottom:24px;right:24px;display:flex;align-items:center;gap:10px;padding:13px 18px;border-radius:12px;background:#23293d;color:#fff;font-size:13px;font-weight:500;box-shadow:0 12px 30px rgba(20,24,42,.24);opacity:0;transform:translateY(16px);pointer-events:none;transition:.25s;z-index:250}
+.toast.show{opacity:1;transform:translateY(0)}
+.toast .t-ic{width:20px;height:20px;border-radius:50%;background:#19a074;color:#fff;display:grid;place-items:center;font-size:11px;font-weight:800;flex:0 0 20px}
+
+/* ===== AI + TỰ LUYỆN ===== */
+.tabbar{display:flex;gap:6px;border-bottom:1px solid var(--border);margin-bottom:22px}
+.tabbar button{position:relative;padding:12px 16px;border:0;background:transparent;color:#77819b;font-size:13px;font-weight:500;cursor:pointer}
+.tabbar button.active{color:var(--primary);font-weight:600}
+.tabbar button.active::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--primary)}
+.cnt{margin-left:6px;padding:1px 7px;border-radius:10px;background:#efedff;color:var(--primary);font-size:10px}
+.tp{display:none}.tp.active{display:block;animation:fade .2s ease-out}
+.two{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:20px;align-items:start}
+.two.eq{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+.box{background:#fff;border:1px solid var(--border);border-radius:16px;overflow:hidden}
+.box-h{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--border)}
+.box-h .n{width:28px;height:28px;border-radius:8px;background:#efedff;color:var(--primary);display:grid;place-items:center;font-size:12px;font-weight:700}
+.box-h h3{font-size:15px;font-weight:600;color:#273047}.box-h small{display:block;font-size:11px;color:#a0a6b6;margin-top:2px;font-weight:400}
+.box-h .btn-outline{margin-left:auto;padding:9px 14px;font-size:13px}
+.box-b{padding:20px;display:flex;flex-direction:column;gap:16px}
+.fl label{display:block;margin-bottom:7px;font-size:13px;font-weight:500;color:#252d42}
+.fl input,.fl select{width:100%;height:42px;padding:0 12px;border:1px solid #e1e4ee;border-radius:10px;outline:0;background:#fff;font-size:14px;color:var(--text)}
+.fl input:focus,.fl select:focus{border-color:#8d84ed;box-shadow:0 0 0 3px rgba(85,72,215,.11)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.chips{display:flex;gap:8px}
+.chip{flex:1;height:40px;border:1px solid #e1e4ee;border-radius:10px;background:#fff;color:#4b5570;font-size:13px;font-weight:500;cursor:pointer}
+.chip.on{border-color:#8d84ed;background:#efedff;color:var(--primary);font-weight:600}
+.note{display:flex;gap:10px;padding:12px;border-radius:10px;background:#f4f3ff;font-size:11px;color:#8992a8}
+.note b{display:block;color:#273047;font-size:12px;margin-bottom:2px}.note svg{width:18px;height:18px;color:var(--primary);flex:0 0 18px}
+.btn-primary.w{width:100%;justify-content:center;padding:13px}
+.btn-primary[disabled]{opacity:.55;cursor:not-allowed;transform:none}
+.q{margin:16px;padding:18px;border:1px solid var(--border);border-radius:14px}
+.q-h{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.q-h b{font-size:11px;letter-spacing:1px;color:var(--primary)}
+.lv{padding:2px 8px;border-radius:10px;background:#fff4de;color:#d38a10;font-size:10px}
+.q-h .sp{flex:1}.q-h button{display:inline-flex;align-items:center;gap:5px;min-height:30px;padding:0 8px;border:0;border-radius:8px;background:transparent;color:#4b5570;font-size:12px;cursor:pointer}
+.q-h button:hover{background:#f4f3ff;color:var(--primary)}.q-h svg{width:15px;height:15px}
+.q-t{font-size:14px;color:#273047;margin-bottom:12px;line-height:1.5}
+.ops{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.op{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:9px;font-size:12px;color:#4b5570}
+.op i{width:22px;height:22px;border-radius:6px;background:#f1f2f8;display:grid;place-items:center;font-style:normal;font-size:10px;font-weight:700;flex:0 0 22px}
+.op.ok{border-color:#bfe6d6;background:#effaf5}.op.ok i{background:#d3f1e4;color:#19a074}
+.op em{margin-left:auto;color:#19a074;font-style:normal}
+.q details{margin-top:12px;border-top:1px solid var(--border);padding-top:10px;font-size:11px;color:#8992a8}
+.q summary{cursor:pointer;color:var(--primary);font-weight:600}
+.ai-question-dialog{width:min(calc(100% - 32px),600px);margin:auto;border:0}
+.ai-question-dialog::backdrop{background:rgba(20,22,42,.48)}
+.ai-question-dialog .fl{margin-bottom:14px}
+.ai-question-dialog .q{margin:0}
+.ai-question-dialog textarea{display:block;width:100%;padding:10px 12px;border:1px solid #e1e4ee;border-radius:10px;font:inherit;font-size:14px;color:var(--text);resize:vertical}
+.ai-question-dialog .modal-actions{flex-wrap:wrap}
+.ai-question-error{margin-top:12px;color:#b42318;font-size:13px;line-height:1.5}
+.empty-r{padding:60px 20px;text-align:center;color:var(--muted);font-size:13px}
+.empty-r b{display:block;color:#273047;font-size:15px;margin-bottom:6px}
+.set-ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;margin-bottom:16px}
+.set-ic svg{width:20px;height:20px}
+.set .card-more{top:14px;right:14px}.set .card-more>button{box-shadow:none}
+.set{padding:20px}.set h3{font-size:15px;font-weight:500;color:#273047}.set p{margin:6px 0 16px;font-size:11px;color:#a0a6b6}
+.set .acts{display:flex;gap:8px}.set .acts button{flex:1;justify-content:center}
+.btn-primary.s2{padding:9px 12px;font-size:12px;box-shadow:none}
+.dur{margin-top:4px}
+.sum{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:14px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.sum div{display:flex;gap:10px;align-items:center;font-size:12px;font-weight:600;color:#273047}.sum small{display:block;font-weight:400;color:#a0a6b6;font-size:10px}
+.sum svg{width:20px;height:20px;color:var(--primary)}
+.act{display:flex;align-items:center;gap:14px;padding:14px 20px;border-bottom:1px solid var(--border)}.act:last-child{border:0}
+.sc{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;background:#e6f7f0;color:#19a074}
+.sc.mid{background:#fff4de;color:#d38a10}.sc.low{background:#fdecec;color:#dc2626}
+.act b{display:block;font-size:13px;color:#273047}.act small{font-size:11px;color:#a0a6b6}.act span{margin-left:auto;font-size:11px;color:#a0a6b6}
+.link{margin-left:auto;border:0;background:none;color:var(--primary);font-size:12px;font-weight:600;cursor:pointer}
+table.h{width:100%;border-collapse:collapse;font-size:13px}
+table.h th{text-align:left;padding:14px 20px;background:#fafaff;font-size:10px;letter-spacing:.8px;color:#8992a8;font-weight:600}
+table.h td{padding:18px 20px;border-top:1px solid var(--border);color:#6b7590}table.h td:first-child{color:#273047;font-weight:600}
+.h-wrap{overflow-x:auto}.eye{border:0;background:none;color:#7a84a0;cursor:pointer}.eye:hover{color:var(--primary)}.eye svg{width:20px;height:20px}
+.quiz{width:min(100%,720px)}
+.qbar{display:flex;align-items:center;gap:12px;margin-bottom:16px}.qbar h2{font-size:16px;font-weight:600;flex:1}
+.timer{padding:6px 12px;border-radius:20px;background:#efedff;color:var(--primary);font-weight:700;font-size:13px}
+.prog{height:5px;border-radius:5px;background:#eceef6;margin-bottom:18px;overflow:hidden}.prog div{height:100%;background:var(--primary);transition:.2s}
+.pick{cursor:pointer;margin-bottom:8px}.pick:hover{border-color:#8d84ed}.pick.sel{border-color:var(--primary);background:#efedff}
+.pick.bad{border-color:#f3c2c2;background:#fdf1f1}.pick.bad i{background:#f9d6d6;color:#dc2626}
+.qnav{display:flex;justify-content:space-between;gap:10px;margin-top:18px;flex-wrap:wrap}
+.big{font-size:44px;font-weight:700;color:var(--primary);text-align:center}.res-s{text-align:center;color:var(--muted);font-size:13px;margin-bottom:16px}
+
+/* ===== CÂU TRẢ LỜI SAI ===== */
+.wrong-bar{display:flex;align-items:center;gap:12px;padding:14px 16px;margin-bottom:20px;background:#fff;border:1px solid var(--border);border-radius:14px;flex-wrap:wrap}
+.wrong-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:18px}
+.w-card{background:#fff;border:1px solid var(--border);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:14px;transition:.2s}
+.w-card:hover{box-shadow:0 10px 24px rgba(58,48,122,.07)}
+.w-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.w-tag{font-size:11px;font-weight:700;letter-spacing:.6px;color:#dc2626;text-transform:uppercase}
+.w-time{font-size:12px;color:#a0a6b6}
+.w-q{font-size:15px;font-weight:500;color:#182137;line-height:1.5}
+.w-ans{padding:12px 14px;border-radius:10px;background:#f7f7fb;font-size:13px;color:#6b7590}
+.w-ans b{color:#273047;font-weight:600}
+.w-act{margin-top:2px}
+.w-act .btn-outline{padding:9px 16px;font-size:13px;border-radius:10px}
+#wResume[hidden]{display:none}
+.review-progress-label{display:flex;justify-content:space-between;gap:12px;margin:-4px 0 16px;color:var(--muted);font-size:12px}
+.review-source{margin:0 0 14px;padding:11px 13px;border-radius:10px;background:#f7f7fb;color:#68738b;font-size:12px;line-height:1.6}
+.review-feedback{margin-top:14px;padding:13px 15px;border:1px solid;border-radius:12px;font-size:13px;line-height:1.6}
+.review-feedback.correct{border-color:#bce9d5;background:#effaf4;color:#147a54}
+.review-feedback.incorrect{border-color:#f1c8c8;background:#fff4f3;color:#aa3434}
+.review-explanation{margin-top:7px;color:#536079}
+.review-choice.correct-answer{border-color:#53b58c;background:#effaf4}
+.review-choice.wrong-answer{border-color:#e28383;background:#fff4f3}
+.review-done{text-align:center;padding:24px 10px}
+.review-done .done-icon{display:grid;place-items:center;width:54px;height:54px;margin:0 auto 12px;border-radius:50%;background:#e6f7f0;color:#15976a;font-size:28px}
+.review-done h3{margin:0 0 6px;color:#273047;font-size:19px}
+.review-done p{margin:0;color:var(--muted);font-size:13px}
+
+/* ============ LẬP THỜI KHÓA BIỂU (3 BƯỚC) ============ */
+.sch-head-acts{display:none;align-items:center;gap:10px}
+.sch-head-acts.show{display:flex}
+.btn-pdf{display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 16px;border:1px solid #dfe2ec;border-radius:11px;background:#fff;color:#273047;font-size:13.5px;font-weight:600;cursor:pointer;transition:.18s}
+.btn-pdf:hover{border-color:var(--primary);color:var(--primary);background:#faf9ff}
+.btn-pdf svg{width:17px;height:17px}
+
+.stepper{display:flex;align-items:center;justify-content:center;gap:18px;padding:18px 24px;margin-bottom:22px;background:#fff;border:1px solid var(--border);border-radius:16px}
+.st-item{display:flex;align-items:center;gap:10px;font-size:13.5px;font-weight:500;color:#8992a8;cursor:pointer;transition:.2s}
+.st-num{width:30px;height:30px;border-radius:50%;border:1px solid #d9dce8;background:#fff;color:#77819b;display:grid;place-items:center;font-size:12.5px;font-weight:700;transition:.2s}
+.st-item.active{color:var(--primary);font-weight:600}
+.st-item.active .st-num{background:var(--primary);border-color:var(--primary);color:#fff;box-shadow:0 4px 12px rgba(85,72,215,.28)}
+.st-item.done{color:#19a074;font-weight:600}
+.st-item.done .st-num{background:#e6f7f0;border-color:#bfe6d6;color:#19a074}
+.st-line{width:90px;height:1px;background:#e1e4ee}
+.st-line.done{background:#9edcc4}
+
+.sch-step{display:none}.sch-step.active{display:block;animation:fade .25s ease-out}
+
+/* Step 1 */
+.term-card{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 24px;margin-bottom:16px;background:#fff;border:1px solid var(--border);border-radius:16px;flex-wrap:wrap}
+.term-left label{display:block;font-size:13px;font-weight:600;color:#273047;margin-bottom:8px}
+.term-left select{width:280px;max-width:100%;height:42px;padding:0 14px;border:1px solid #e1e4ee;border-radius:10px;background:#fff;font-size:14px;color:var(--text);outline:0}
+.term-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+
+.valid-banner{display:flex;align-items:center;gap:14px;padding:14px 20px;margin-bottom:20px;border-radius:14px;background:#eafaf3;border:1px solid #c7eedc}
+.valid-ic{width:32px;height:32px;border-radius:50%;background:#d1f3e3;color:#19a074;display:grid;place-items:center;flex:0 0 32px}
+.valid-ic svg{width:16px;height:16px}
+.valid-txt b{display:block;font-size:13.5px;color:#187e5b}
+.valid-txt span{font-size:12px;color:#55967e}
+.valid-stat{margin-left:auto;font-size:12px;font-weight:600;color:#19a074}
+
+.s1-grid{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:20px;align-items:start}
+.course-head{display:flex;align-items:center;gap:12px;padding:18px 22px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.course-head h3{font-size:16px;font-weight:600;color:#273047}
+.course-head small{font-size:12px;color:#8992a8}
+.course-head .search-box{margin-left:auto;flex:0 1 250px}
+.course-list{padding:16px;display:flex;flex-direction:column;gap:10px}
+.catalog-course-item{overflow:hidden;border:1px solid var(--border);border-radius:12px;background:#fafaff;transition:.18s}
+.catalog-course-item.picked{border-color:#c9c4f5;background:#fcfcff}
+.c-row{display:flex;align-items:center;gap:14px;padding:14px 16px;border:1px solid var(--border);border-radius:12px;background:#fafaff;cursor:pointer;transition:.18s}
+.catalog-course-item .c-row{border:0;border-radius:0;background:transparent}
+.c-row:hover{border-color:#b8b1f5;background:#f5f4ff}
+.catalog-course-item .c-row:hover{background:#f5f4ff}
+.c-row.picked{background:#fcfcff}
+.c-chk{width:18px;height:18px;accent-color:var(--primary);cursor:pointer;flex:0 0 18px}
+.c-bar{width:4px;height:36px;border-radius:4px;flex:0 0 4px}
+.c-info{flex:1;min-width:0}
+.c-info b{display:block;font-size:14px;font-weight:600;color:#273047}
+.c-info small{display:block;margin-top:3px;font-size:11.5px;color:#8992a8}
+.c-cr{font-size:12.5px;font-weight:500;color:#6b7590;white-space:nowrap}
+.catalog-section-toggle{display:flex;align-items:center;gap:6px;margin:0 16px 12px 52px;padding:0;border:0;background:transparent;color:var(--primary);font-size:12px;font-weight:600;cursor:pointer}
+.catalog-section-toggle:disabled{color:#9aa2b6;cursor:not-allowed}
+.catalog-section-list{display:grid;gap:8px;padding:0 14px 14px 52px}
+.catalog-section-card{padding:10px 12px;border:1px solid #e8e9f2;border-radius:9px;background:#fff}
+.catalog-section-main{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.catalog-section-main b{font-size:12.5px;color:#273047}
+.catalog-section-main span,.catalog-section-meta span{font-size:11.5px;color:#6b7590}
+.catalog-section-meta{display:grid;gap:4px;margin-top:5px}
+.catalog-meeting{display:flex;align-items:baseline;justify-content:space-between;gap:8px 14px;flex-wrap:wrap}
+.catalog-meeting span{font-size:11.5px;color:#6b7590}
+.catalog-section-seats{margin-top:3px;font-size:11px;color:#8992a8}
+
+.sel-panel{padding:22px}
+.sel-top{display:flex;align-items:flex-start;justify-content:space-between}
+.sel-top h3{font-size:15px;font-weight:600;color:#273047}
+.sel-count{text-align:right}
+.sel-count b{display:block;font-size:24px;font-weight:700;color:var(--primary);line-height:1}
+.sel-count small{font-size:11px;color:#8992a8}
+
+.donut-wrap{position:relative;width:136px;height:136px;margin:18px auto}
+.donut-wrap svg{width:100%;height:100%;transform:rotate(-90deg)}
+.donut-bg{fill:none;stroke:#eceef6;stroke-width:10}
+.donut-fg{fill:none;stroke:var(--primary);stroke-width:10;stroke-linecap:round;transition:stroke-dashoffset .35s ease}
+.donut-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.donut-center b{font-size:26px;font-weight:700;color:#182137;line-height:1.1}
+.donut-center small{font-size:11px;color:#8992a8;margin-top:2px}
+
+.sel-list{border-top:1px solid var(--border);margin-top:8px;max-height:260px;overflow-y:auto}
+.sel-item{display:flex;align-items:center;justify-content:space-between;padding:11px 2px;border-bottom:1px solid var(--border);font-size:13px;color:#303951}
+.sel-item button{border:0;background:transparent;color:#9aa2b6;font-size:16px;cursor:pointer;padding:2px 6px;border-radius:6px}
+.sel-item button:hover{color:#dc2626;background:#fff1f1}
+
+/* Step 2 */
+.s2-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px}
+.done-item{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border)}
+.done-item:last-of-type{border-bottom:0}
+.done-ic{width:24px;height:24px;border-radius:50%;background:#e6f7f0;color:#19a074;display:grid;place-items:center;flex:0 0 24px}
+.done-ic svg{width:13px;height:13px}
+.done-item b{font-size:13.5px;font-weight:600;color:#273047;flex:1}
+.done-item .code{font-size:11.5px;color:#9aa2b6;margin-right:8px}
+.done-item .grade{font-size:12.5px;font-weight:700;color:#19a074;min-width:22px;text-align:right}
+.add-done-btn{width:100%;margin-top:10px;padding:12px;border:0;background:transparent;color:var(--primary);font-size:13.5px;font-weight:600;cursor:pointer;border-radius:10px;transition:.18s}
+.add-done-btn:hover{background:#f4f3ff}
+
+.cr-inputs{display:flex;align-items:flex-end;gap:14px;margin-top:8px}
+.cr-inputs .fl{flex:1}
+.cr-inputs input{font-size:18px;font-weight:600;height:48px}
+.cr-inputs span{padding-bottom:14px;color:#8992a8;font-size:13px}
+.cr-bar-wrap{margin-top:24px}
+.cr-track{height:6px;border-radius:6px;background:#eceef6;position:relative;overflow:hidden}
+.cr-fill{position:absolute;top:0;bottom:0;background:var(--primary);border-radius:6px;transition:.25s}
+.cr-labels{display:flex;justify-content:space-between;margin-top:8px;font-size:11.5px;color:#9aa2b6}
+.cr-labels b{color:var(--primary);font-weight:600}
+
+.pref-body{display:grid;grid-template-columns:1fr 1.1fr;gap:32px;padding:24px}
+.seg-control{display:flex;padding:4px;border-radius:12px;background:#f3f4f9;margin-top:10px}
+.seg-control button{flex:1;height:40px;border:0;border-radius:9px;background:transparent;color:#6b7590;font-size:13px;font-weight:500;cursor:pointer;transition:.2s}
+.seg-control button.active{background:#fff;color:var(--primary);font-weight:600;box-shadow:0 2px 8px rgba(30,35,60,.08)}
+
+.tg-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0;border-bottom:1px solid var(--border)}
+.tg-row:first-child{padding-top:4px}
+.tg-row:last-child{border-bottom:0;padding-bottom:4px}
+.tg-info b{display:block;font-size:13.5px;font-weight:600;color:#273047}
+.tg-info small{display:block;margin-top:2px;font-size:11.5px;color:#8992a8}
+.switch{position:relative;width:44px;height:24px;flex:0 0 44px;cursor:pointer}
+.switch input{opacity:0;width:0;height:0}
+.slider{position:absolute;inset:0;border-radius:24px;background:#d8dce8;transition:.25s}
+.slider::before{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.18);transition:.25s}
+.switch input:checked + .slider{background:var(--primary)}
+.switch input:checked + .slider::before{transform:translateX(20px)}
+
+.s2-footer{display:flex;align-items:center;justify-content:space-between;margin-top:22px}
+.s2-footer .btn-cancel{height:44px;padding:0 22px;background:#fff}
+
+/* Step 3 */
+.s3-grid{display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px;align-items:start}
+.opt-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:18px 20px;border-bottom:1px solid var(--border)}
+.opt-head h3{font-size:15.5px;font-weight:600;color:#273047;line-height:1.35}
+.opt-head small{font-size:11px;color:#8992a8;line-height:1.45;text-align:right}
+.opt-list{padding:14px;display:flex;flex-direction:column;gap:10px}
+.opt-card{padding:14px 16px;border:1.5px solid var(--border);border-radius:14px;background:#fff;cursor:pointer;transition:.2s}
+.opt-card:hover{border-color:#b8b1f5}
+.opt-card.active{border-color:var(--primary);background:#f7f6ff}
+.opt-top{display:flex;align-items:center;gap:10px}
+.opt-badge{width:28px;height:28px;border-radius:8px;background:#efedff;color:var(--primary);display:grid;place-items:center;font-size:11.5px;font-weight:700}
+.opt-title{flex:1}
+.opt-title b{display:block;font-size:14px;color:#273047}
+.opt-title small{font-size:11.5px;color:#8992a8}
+.opt-score{text-align:right}
+.opt-score b{display:block;font-size:18px;font-weight:700;color:#19a074;line-height:1}
+.opt-score small{font-size:10px;color:#8992a8}
+.opt-tags{display:flex;gap:6px;margin-top:10px;padding-left:38px}
+.opt-tags span{padding:3px 8px;border-radius:6px;background:#e6f7f0;color:#19a074;font-size:10.5px;font-weight:600}
+.opt-foot{padding:0 14px 16px;display:flex;flex-direction:column;gap:10px}
+.btn-compare{width:100%;height:42px;border:1px solid #dfe2ec;border-radius:11px;background:#fff;color:#273047;font-size:13.5px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;transition:.18s}
+.btn-compare:hover{border-color:var(--primary);color:var(--primary);background:#faf9ff}
+.btn-edit-crit{border:0;background:transparent;color:var(--primary);font-size:13px;font-weight:600;cursor:pointer;padding:6px}
+.btn-edit-crit:hover{text-decoration:underline}
+
+.tt-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 22px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.tt-title{display:flex;align-items:center;gap:10px}
+.tt-title h3{font-size:17px;font-weight:600;color:#273047}
+.best-pill{padding:4px 10px;border-radius:20px;background:#e6f7f0;color:#19a074;font-size:11px;font-weight:600}
+.tt-sub{margin-top:4px;font-size:12px;color:#8992a8}
+.week-nav{display:flex;align-items:center;gap:8px}
+.week-nav button{width:32px;height:32px;border:1px solid #e1e4ee;border-radius:8px;background:#fff;color:#4b5570;cursor:pointer;display:grid;place-items:center}
+.week-nav button:hover{border-color:var(--primary);color:var(--primary)}
+.week-nav span{font-size:13px;font-weight:600;color:#273047;padding:0 6px}
+
+.tt-wrap{overflow-x:auto}
+table.tt{width:100%;border-collapse:collapse;table-layout:fixed;min-width:920px}
+table.tt th{padding:13px 8px;border-bottom:1px solid var(--border);border-left:1px solid var(--border);font-size:12.5px;font-weight:600;color:#4b5570;text-align:center;background:#fcfcff}
+table.tt th:first-child{width:88px;border-left:0}
+table.tt td{height:54px;padding:4px;border-bottom:1px solid var(--border);border-left:1px solid var(--border);vertical-align:top}
+table.tt td:first-child{border-left:0;text-align:center;vertical-align:middle;background:#fcfcff}
+.slot-t{font-size:12.5px;font-weight:600;color:#273047}
+.slot-p{font-size:11px;color:#9aa2b6;margin-top:3px}
+.ev-card{height:100%;padding:10px 11px;border-radius:10px;display:flex;flex-direction:column;gap:4px}
+.ev-top{display:flex;align-items:flex-start;justify-content:space-between;gap:4px}
+.ev-card b{font-size:12.5px;font-weight:600;line-height:1.3}
+.ev-edit-ic{opacity:.75;flex:0 0 13px;margin-top:1px}
+.ev-card small{font-size:11px;opacity:.85}
+.ev-blue{background:#dbeafe;color:#1e40af}
+.ev-purple{background:#e9e5ff;color:#4c3cb8}
+.ev-green{background:#dcfce7;color:#166534}
+.ev-teal{background:#ccfbf1;color:#115e59}
+.ev-amber{background:#fef3c7;color:#92400e}
+.ev-pink{background:#fce7f3;color:#9d174d}
+.ev-card{min-height:46px;padding:6px;border-radius:8px;gap:2px;overflow:hidden}
+.ev-card b{font-size:11px;line-height:1.2}
+.ev-card small{font-size:10px;line-height:1.2}
+.ev-card button{border:0;background:transparent;color:inherit;font-size:10px;font-weight:700;text-align:left;padding:0;cursor:pointer;text-decoration:underline}
+.empty-state{padding:24px;text-align:center;color:#8992a8;font-size:13px}
+.saved-list{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.saved-row{display:flex;align-items:center;gap:12px;padding:13px;border:1px solid var(--border);border-radius:12px}
+.saved-row>div:first-child{flex:1;min-width:0}
+.saved-row b{display:block;font-size:13px;color:#273047}
+.saved-row small{display:block;margin-top:3px;color:#8992a8;font-size:11.5px}
+.saved-actions{display:flex;gap:6px;flex-wrap:wrap}
+.saved-actions button,.compare-pick{border:1px solid #dfe2ec;background:#fff;border-radius:8px;padding:7px 10px;color:#4b5570;font-size:12px;cursor:pointer}
+.saved-actions button:hover,.compare-pick:hover{border-color:var(--primary);color:var(--primary)}
+.saved-schedule-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px}
+.saved-schedule-card{padding:20px;background:#fff;border:1px solid var(--border);border-radius:16px;box-shadow:0 3px 12px rgba(40,43,82,.035)}
+.saved-schedule-card:hover{border-color:#c7c2f6;box-shadow:0 10px 24px rgba(58,48,122,.08)}
+.saved-card-title{display:flex;align-items:flex-start;gap:12px}
+.saved-card-icon{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;border-radius:12px;background:#efedff;color:var(--primary)}
+.saved-card-icon svg{width:21px;height:21px}
+.saved-card-title h3{font-size:15px;line-height:1.4;overflow-wrap:anywhere}
+.saved-card-title p{margin-top:4px;color:var(--muted);font-size:12px}
+.saved-card-meta{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0;padding:13px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.saved-card-meta span{color:var(--muted);font-size:11px}.saved-card-meta b{display:block;margin-top:4px;color:#303951;font-size:13px}
+.saved-card-actions{display:flex;gap:8px;flex-wrap:wrap}
+.saved-card-actions button{min-height:36px;padding:0 11px;border:1px solid #dfe2ec;border-radius:9px;background:#fff;color:#4b5570;font-size:12px;font-weight:600;cursor:pointer}
+.saved-card-actions button:first-child{border-color:var(--primary);background:var(--primary);color:#fff}
+.saved-card-actions button:hover{border-color:var(--primary);color:var(--primary)}
+.saved-card-actions button:first-child:hover{background:var(--primary-dark);color:#fff}
+.saved-detail-box{overflow:hidden;background:#fff;border:1px solid var(--border);border-radius:16px}
+.saved-detail-head{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:18px 22px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.saved-detail-head h2{font-size:18px}.saved-detail-head p{margin-top:5px;color:var(--muted);font-size:12px}
+.saved-week-wrap{overflow-x:auto}.saved-week-table{min-width:900px}
+.opt-save-action{width:100%;margin-top:12px;padding:8px 10px;border:1px solid #dfe2ec;border-radius:9px;background:#fff;color:var(--primary);font-size:12px;font-weight:600;cursor:pointer}
+.opt-save-action:hover{border-color:var(--primary);background:#f8f7ff}
+.opt-save-action:disabled{border-color:#c5e9db;background:#effaf5;color:#16805d;cursor:default}
+.cmp-check{display:flex;align-items:center;gap:8px;margin:12px 0;font-size:12px;color:#4b5570}
+.cmp-check input{accent-color:var(--primary)}
+.check-details{padding:12px 18px;margin:0 14px 10px;border-radius:10px;background:#f8f9fc;color:#4b5570;font-size:11.5px;line-height:1.55}
+.check-details b{display:block;margin-top:4px;color:#273047}
+.check-details ul{margin:4px 0 8px;padding-left:18px}
+.status-error{background:#fff1f1!important;border-color:#ffd1d1!important}
+.status-error .valid-txt b,.status-error .valid-stat{color:#b42318!important}
+.source-tabs{display:flex;gap:8px;margin:0 0 16px;padding:5px;width:max-content;max-width:100%;border:1px solid var(--border);border-radius:12px;background:#fff}
+.source-tabs button{height:36px;padding:0 15px;border:0;border-radius:9px;background:transparent;color:#6b7590;font-size:13px;font-weight:600;cursor:pointer}
+.source-tabs button.active{background:#efedff;color:var(--primary)}
+.manual-actions{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap}
+.manual-course-row{display:flex;align-items:flex-start;gap:13px;padding:14px 16px;border:1px solid var(--border);border-radius:12px;background:#fff}
+.manual-course-row .c-chk{margin-top:3px}
+.manual-course-main{flex:1;min-width:0}
+.manual-course-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.manual-course-title b{font-size:14px;color:#273047}
+.manual-course-title small{font-size:11.5px;color:#8992a8}
+.manual-section-list{display:flex;flex-direction:column;gap:6px;margin-top:9px}
+.manual-section-summary{padding:8px 10px;border-radius:8px;background:#f8f8fc;color:#4b5570;font-size:11.5px;line-height:1.5}
+.manual-course-actions{display:flex;gap:5px}
+.manual-course-actions button{padding:6px 9px;border:1px solid #dfe2ec;border-radius:8px;background:#fff;color:#4b5570;font-size:11.5px;cursor:pointer}
+.manual-course-actions button:hover{border-color:var(--primary);color:var(--primary)}
+.manual-course-modal{width:min(100%,880px)}
+.manual-editor-grid{display:grid;grid-template-columns:1fr 2fr 120px;gap:12px;margin:8px 0 18px}
+.manual-editor-grid .field{margin-top:0!important}
+.manual-sections-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0;font-size:14px;font-weight:600;color:#273047}
+.manual-section-editor{padding:14px;margin-bottom:12px;border:1px solid var(--border);border-radius:12px;background:#fafaff}
+.manual-section-editor-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.manual-section-editor-head b{font-size:13px;color:#273047}
+.manual-section-editor-head button,.manual-meeting-row button{border:0;background:transparent;color:#b42318;font-size:12px;cursor:pointer}
+.manual-section-fields{display:grid;grid-template-columns:1.1fr 1.1fr 1.4fr 1fr 1fr;gap:9px}
+.manual-section-fields label,.manual-meeting-row label{display:block;margin-bottom:5px;color:#6b7590;font-size:11px;font-weight:600}
+.manual-section-fields input,.manual-meeting-row input,.manual-meeting-row select{width:100%;height:36px;padding:0 9px;border:1px solid #e1e4ee;border-radius:8px;background:#fff;color:#273047;font-size:12px}
+.manual-meetings-title{margin:13px 0 7px;color:#6b7590;font-size:11.5px;font-weight:600}
+.manual-meeting-row{display:grid;grid-template-columns:1.1fr 1fr 1fr 1fr 1fr auto;gap:8px;align-items:end;margin-top:7px}
+.manual-meeting-add{margin-top:8px;padding:7px 10px;border:1px solid #dfe2ec;border-radius:8px;background:#fff;color:var(--primary);font-size:11.5px;font-weight:600;cursor:pointer}
+.manual-source-note{padding:12px 16px;margin-bottom:14px;border-radius:10px;background:#f4f3ff;color:#5b557e;font-size:12px;line-height:1.5}
+@media(max-width:820px){.manual-editor-grid{grid-template-columns:1fr 1fr}.manual-section-fields{grid-template-columns:1fr 1fr}.manual-meeting-row{grid-template-columns:1fr 1fr 1fr}.manual-meeting-row button{height:36px}}
+
+.ai-why{display:flex;align-items:center;gap:14px;margin:18px 22px 22px;padding:16px 20px;border-radius:14px;background:#f3f2ff}
+.ai-why-ic{width:40px;height:40px;border-radius:11px;background:var(--primary);color:#fff;display:grid;place-items:center;flex:0 0 40px}
+.ai-why-ic svg{width:20px;height:20px}
+.ai-why-txt{flex:1}
+.ai-why-txt b{display:block;font-size:13.5px;color:#182137}
+.ai-why-txt small{display:block;margin-top:3px;font-size:12px;color:#6b7590}
+.ai-why button{border:0;background:transparent;color:var(--primary);font-size:13.5px;font-weight:600;cursor:pointer;white-space:nowrap}
+.ai-why button:hover{text-decoration:underline}
+
+/* Compare Modal */
+.cmp-modal{width:min(100%,940px);padding:32px}
+.cmp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:8px}
+.cmp-col{position:relative;padding:22px 20px;border:1.5px solid var(--border);border-radius:16px;background:#fff;display:flex;flex-direction:column}
+.cmp-col.rec{border-color:var(--primary);box-shadow:0 10px 28px rgba(85,72,215,.1)}
+.cmp-rec-tag{position:absolute;top:14px;right:16px;font-size:10px;font-weight:700;letter-spacing:.6px;color:var(--primary)}
+.cmp-col h4{font-size:15px;font-weight:600;color:#273047}
+.cmp-score{margin:16px 0 18px;display:flex;align-items:baseline;gap:6px}
+.cmp-score b{font-size:32px;font-weight:700;color:var(--primary);line-height:1}
+.cmp-score span{font-size:12px;color:#8992a8}
+.cmp-rows{display:flex;flex-direction:column;margin-bottom:20px}
+.cmp-rows div{padding:11px 0;border-top:1px solid var(--border);font-size:13px;color:#4b5570}
+.cmp-col .btn-pick-opt{margin-top:auto;width:100%;height:42px;border-radius:10px;font-size:13.5px;font-weight:600;cursor:pointer;transition:.18s}
+.cmp-col.rec .btn-pick-opt{border:0;background:var(--primary);color:#fff;box-shadow:0 6px 16px rgba(85,72,215,.22)}
+.cmp-col.rec .btn-pick-opt:hover{background:var(--primary-dark)}
+.cmp-col:not(.rec) .btn-pick-opt{border:1px solid #dfe2ec;background:#fff;color:#273047}
+.cmp-col:not(.rec) .btn-pick-opt:hover{border-color:var(--primary);color:var(--primary);background:#faf9ff}
+
+/* Save Timetable Modal */
+.save-tt-modal{width:min(100%,480px);padding:30px}
+.save-tt-note{margin-top:14px;font-size:13px;color:#8992a8;line-height:1.55}
+
+@media(max-width:1000px){
+  .two,.two.eq,.s1-grid,.s2-grid,.s3-grid,.pref-body,.profile-layout{grid-template-columns:1fr}
+  .cmp-grid{grid-template-columns:1fr}
+}
+@media(max-width:1100px){
+  :root{--sidebar-w:68px}
+  .brand{justify-content:center;padding:0}.brand-name,.nav-label{display:none}
+  .nav button{justify-content:center;padding:0}.nav button span{display:none}
+  .nav button.active::after{right:-10px}
+}
+@media(max-width:700px){
+  .content{padding:20px 16px 40px}.topbar{padding:0 16px}.user-info{display:none}
+  .page-head{flex-direction:column;align-items:flex-start}.page-title{font-size:24px}
+  .toolbar{flex-wrap:wrap}.search-box{flex:1 1 100%}.form-grid{grid-template-columns:1fr}
+  .ops,.wrong-grid{grid-template-columns:1fr}
+  .modal{padding:22px 18px}
+  .saved-card-meta{grid-template-columns:1fr 1fr}
+  .saved-detail-head{padding:16px}
+  .st-line{width:28px}
+}
+@media print{
+  .sidebar,.topbar,.stepper,.opt-head,.opt-list,.opt-foot,.sch-head-acts,.ai-why{display:none!important}
+  .content{padding:0;overflow:visible}
+  .s3-grid{display:block}
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ============ SIDEBAR ============ -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 9 10-5 10 5-10 5-10-5Z"/><path d="M6 11v5c3 3 9 3 12 0v-5"/><path d="M22 9v6"/></svg>
+      </div>
+      <div class="brand-name">SmartEdu</div>
+    </div>
+
+    <div class="nav-label">KHÔNG GIAN HỌC TẬP</div>
+    <nav class="nav" id="nav">
+      <button data-page="materials" class="active">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v12H8l-4 3V5Z"/><path d="M8 9h8M8 13h5"/></svg>
+        <span>Học liệu</span>
+      </button>
+      <button data-page="ai">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="m19 16 .9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16Z"/></svg>
+        <span>Câu hỏi AI</span>
+      </button>
+      <button data-page="practice">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+        <span>Tự luyện</span>
+      </button>
+      <button data-page="schedule">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
+        <span>Lập thời khóa biểu</span>
+      </button>
+      <button data-page="saved-schedules">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h12l4 4v14H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M7 3v6h10V3M8 21v-7h8v7"/></svg>
+        <span>Lịch đã lưu</span>
+      </button>
+      <button data-page="profile">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+        <span>Hồ sơ cá nhân</span>
+      </button>
+    </nav>
+  </aside>
+
+  <!-- ============ MAIN ============ -->
+  <div class="main">
+
+    <!-- HEADER -->
+    <header class="topbar">
+      <button class="icon-btn" aria-label="Thông báo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>
+        <span class="dot"></span>
+      </button>
+      <div class="topbar-divider"></div>
+
+      <div class="user-menu" id="userMenu">
+        <button class="user-trigger" id="userTrigger" aria-haspopup="true" aria-expanded="false">
+          <div class="avatar">MA</div>
+          <div class="user-info">
+            <strong>Nguyễn Minh Anh</strong>
+            <small>K28 · Công nghệ phần mềm</small>
+          </div>
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="dropdown" role="menu">
+          <button type="button" id="goSettings" role="menuitem">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+            Cài đặt tài khoản
+          </button>
+          <hr>
+          <button type="button" id="logoutBtn" class="danger" role="menuitem">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+            Đăng xuất
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- CONTENT -->
+    <main class="content" id="mainScroll">
+
+      <!-- ===== HỌC LIỆU ===== -->
+      <section class="page active" id="page-materials">
+        <div class="page-head">
+          <div>
+            <div class="eyebrow">HỌC TẬP CÙNG DỮ LIỆU CỦA BẠN</div>
+            <h1 class="page-title">Thư viện học liệu</h1>
+            <p class="page-sub">Tải lên, quản lý và sử dụng tài liệu làm nguồn tạo câu hỏi.</p>
+          </div>
+          <button class="btn-primary" id="openUpload" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 14v6h14v-6"/></svg>
+            Tải lên học liệu
+          </button>
+        </div>
+
+        <div class="toolbar">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input type="text" id="searchInput" placeholder="Tìm theo tên học liệu...">
+          </div>
+          <div class="spacer"></div>
+          <select class="select" id="filterType">
+            <option value="all">Tất cả định dạng</option>
+            <option value="pdf">PDF</option>
+            <option value="docx">DOCX</option>
+          </select>
+          <select class="select" id="sortBy">
+            <option value="newest">Mới nhất</option>
+            <option value="oldest">Cũ nhất</option>
+            <option value="name">Theo tên A–Z</option>
+          </select>
+        </div>
+
+        <div class="grid" id="grid"></div>
+      </section>
+
+      <!-- ===== CÂU HỎI AI ===== -->
+      <section class="page" id="page-ai">
+        <div class="page-head"><div>
+          <div class="eyebrow">TRỢ LÝ HỌC TẬP AI</div>
+          <h1 class="page-title">Câu hỏi ôn tập bằng AI</h1>
+          <p class="page-sub">Biến học liệu của bạn thành bộ câu hỏi chất lượng trong vài giây.</p>
+        </div></div>
+        <div class="tabbar" id="aiTabs"><button class="active" data-t="new">Tạo mới</button><button data-t="saved">Bộ câu hỏi đã lưu<span class="cnt" id="savedCnt">0</span></button></div>
+
+        <div class="tp active" id="ai-new"><div class="two">
+          <div class="box"><div class="box-h"><span class="n">1</span><h3>Thiết lập yêu cầu</h3></div>
+            <div class="box-b">
+              <div class="fl"><label>Học liệu nguồn</label><select id="aiSrc"></select></div>
+              <div class="fl"><label>Phạm vi nội dung</label><select id="aiScope"></select></div>
+              <div class="fl"><label>Dạng câu hỏi</label><div class="chips"><button type="button" class="chip on" data-ty="mc">Trắc nghiệm</button><button type="button" class="chip on" data-ty="tf">Đúng / Sai</button></div></div>
+              <div class="row2"><div class="fl"><label>Số lượng</label><input id="aiNum" type="number" min="1" max="20" value="10"></div>
+                <div class="fl"><label for="aiLv">Độ khó</label><select id="aiLv"><option value="EASY">Dễ</option><option value="MEDIUM" selected>Trung bình</option><option value="HARD">Khó</option></select></div></div>
+              <div class="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/></svg><div><b>AI sẽ bám sát học liệu</b>Câu hỏi có đáp án, giải thích và tham chiếu nguồn.</div></div>
+              <button class="btn-primary w" id="aiGen" type="button">Tạo câu hỏi bằng AI</button>
+            </div></div>
+          <div class="box"><div class="box-h"><span class="n">2</span><div><h3>Xem và tinh chỉnh</h3><small id="aiMeta">Chưa có câu hỏi</small></div>
+            <button class="btn-outline" id="aiSave" type="button" style="display:none">Lưu bộ câu hỏi</button></div>
+            <div id="aiList"><div class="empty-r"><b>Chưa có câu hỏi nào</b>Chọn học liệu và bấm “Tạo câu hỏi bằng AI”.</div></div></div>
+        </div></div>
+
+        <div class="tp" id="ai-saved"><div class="grid" id="setGrid" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))"></div></div>
+      </section>
+
+      <!-- ===== TỰ LUYỆN ===== -->
+      <section class="page" id="page-practice">
+        <div class="page-head"><div>
+          <div class="eyebrow">KIỂM TRA &amp; CỦNG CỐ KIẾN THỨC</div>
+          <h1 class="page-title">Tự luyện</h1>
+          <p class="page-sub">Tạo bài kiểm tra, ôn lại câu sai và theo dõi tiến bộ của bạn.</p>
+        </div></div>
+        <div class="tabbar" id="prTabs">
+          <button class="active" data-t="do">Bài tự luyện</button>
+          <button data-t="wrong">Câu trả lời sai<span class="cnt" id="wrongCnt">0</span></button>
+          <button data-t="hist">Lịch sử</button>
+        </div>
+
+        <div class="tp active" id="pr-do"><div class="two eq">
+          <div class="box"><div class="box-h"><span class="n">1</span><h3>Tạo bài kiểm tra mới</h3></div>
+            <div class="box-b">
+              <div class="fl"><label>Chọn bộ câu hỏi</label><select id="prSet"></select></div>
+              <div class="fl"><label>Thời gian làm bài</label><div class="chips dur" id="prDur"><button type="button" class="chip" data-m="10">10 phút</button><button type="button" class="chip on" data-m="15">15 phút</button><button type="button" class="chip" data-m="20">20 phút</button><button type="button" class="chip" data-m="30">30 phút</button></div></div>
+              <div class="sum"><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span><span id="sumQ">0 câu hỏi</span><small>Trắc nghiệm &amp; Đúng/Sai</small></span></div>
+                <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span><span id="sumT">15 phút</span><small>Tự động nộp khi hết giờ</small></span></div></div>
+              <button class="btn-primary w" id="prStart" type="button">Bắt đầu làm bài →</button>
+            </div></div>
+          <div class="box"><div class="box-h"><h3>Hoạt động gần đây</h3><small style="margin:0">Kết quả 4 bài gần nhất</small><button class="link" id="prAll" type="button">Xem tất cả</button></div><div id="prRecent"></div></div>
+        </div></div>
+
+        <div class="tp" id="pr-wrong">
+          <div class="wrong-bar">
+            <select class="select" id="wFilter"><option value="all">Tất cả bài kiểm tra</option></select>
+            <select class="select" id="wSort">
+              <option value="new">Mới nhất</option>
+              <option value="old">Cũ nhất</option>
+            </select>
+            <button class="btn-primary" id="wReviewAll" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-15-6.7L3 8M3 3v5h5M3 12a9 9 0 0 0 15 6.7L21 16M21 21v-5h-5"/></svg>
+              <span id="wBtnTxt">Ôn tập toàn bộ 0 câu</span>
+            </button>
+            <button class="btn-outline" id="wResume" type="button" hidden>Tiếp tục phiên ôn tập</button>
+          </div>
+          <div class="wrong-grid" id="wrongGrid"></div>
+        </div>
+
+        <div class="tp" id="pr-hist"><div class="box"><div class="box-h"><h3>Lịch sử làm bài</h3><small id="hCnt" style="margin:0"></small>
+          <select class="select" id="hSort" style="margin-left:auto"><option value="new">Mới nhất</option><option value="old">Cũ nhất</option><option value="hi">Điểm cao nhất</option><option value="lo">Điểm thấp nhất</option></select></div>
+          <div class="h-wrap"><table class="h"><thead><tr><th>BÀI KIỂM TRA</th><th>NGÀY LÀM</th><th>THỜI GIAN</th><th>KẾT QUẢ</th><th>ĐIỂM</th><th></th></tr></thead><tbody id="hBody"></tbody></table></div></div></div>
+      </section>
+
+      <!-- ===== LẬP THỜI KHÓA BIỂU ===== -->
+      <section class="page" id="page-schedule">
+        <div class="page-head">
+          <div>
+            <div class="eyebrow">TRỢ LÝ ĐĂNG KÝ HỌC PHẦN</div>
+            <h1 class="page-title">Lập thời khóa biểu</h1>
+            <p class="page-sub">Tạo phương án học tập tối ưu, không trùng lịch và đúng điều kiện.</p>
+          </div>
+          <!-- 2 nút Xuất PDF & Lưu phương án (hiển thị ở bước 3) -->
+          <div class="sch-head-acts" id="schHeadActs">
+            <button class="btn-pdf" id="btnExportPdf" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M7 11l5 5 5-5"/><path d="M5 19h14"/></svg>
+              Xuất PDF
+            </button>
+            <button class="btn-pdf" id="btnExportPng" type="button">Xuất PNG</button>
+            <button class="btn-primary" id="btnSavePlan" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+              Lưu phương án
+            </button>
+          </div>
+        </div>
+
+        <!-- Stepper -->
+        <div class="stepper" id="schStepper">
+          <div class="st-item active" data-step="1"><span class="st-num">1</span><span>Chọn học phần</span></div>
+          <div class="st-line" id="stLine1"></div>
+          <div class="st-item" data-step="2"><span class="st-num">2</span><span>Thiết lập tiêu chí</span></div>
+          <div class="st-line" id="stLine2"></div>
+          <div class="st-item" data-step="3"><span class="st-num">3</span><span>Phương án đề xuất</span></div>
+        </div>
+
+        <!-- BƯỚC 1: CHỌN HỌC PHẦN -->
+        <div class="sch-step active" id="sch-step-1">
+          <div class="term-card">
+            <div class="term-left">
+              <label for="schTerm">Học kỳ tác nghiệp</label>
+              <select id="schTerm"><option value="">Đang tải học kỳ...</option></select>
+            </div>
+            <div class="term-right">
+              <input type="file" id="manualCoursesInput" accept=".xlsx,.csv" hidden>
+              <a class="btn-link" id="btnDownloadManualSample" href="outputs/smartedu-schedule-sample/thoi-khoa-bieu-mau.xlsx" download style="height:40px;padding:0 14px;font-size:13px">Tải Excel mẫu</a>
+              <button class="btn-outline" id="btnImportManualCourses" type="button" style="height:40px;padding:0 16px;font-size:13px">Nhập Excel / CSV</button>
+              <button class="btn-link" id="btnSavedSchedules" type="button" style="height:40px;padding:0 14px;font-size:13px">Lịch đã lưu</button>
+            </div>
+          </div>
+
+          <div class="source-tabs" role="tablist" aria-label="Nguồn học phần">
+            <button type="button" id="sourceCatalog" class="active" role="tab" aria-selected="true">Danh mục SmartEdu</button>
+            <button type="button" id="sourceManual" role="tab" aria-selected="false">Excel / nhập thủ công</button>
+          </div>
+
+          <div class="valid-banner">
+            <div class="valid-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></div>
+            <div class="valid-txt">
+              <b id="scheduleStatusTitle">Đang tải dữ liệu học kỳ...</b>
+              <span id="scheduleStatusText">Danh mục học phần sẽ được tải từ máy chủ SmartEdu.</span>
+            </div>
+            <div class="valid-stat" id="validStat"></div>
+          </div>
+
+          <div class="s1-grid">
+            <div class="box" id="catalogPanel">
+              <div class="course-head">
+                <h3>Danh mục học phần mở</h3>
+                <small>Chọn học phần bạn muốn đăng ký</small>
+                <div class="search-box">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                  <input type="text" id="schCourseSearch" placeholder="Tìm mã hoặc tên môn...">
+                </div>
+              </div>
+              <div class="course-list" id="schCourseList"></div>
+            </div>
+
+            <div class="box" id="manualPanel" hidden>
+              <div class="course-head">
+                <h3>Học phần nhập thủ công</h3>
+                <small>Một học phần có thể có nhiều lớp và nhiều buổi học</small>
+                <div class="search-box">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                  <input type="text" id="manualCourseSearch" placeholder="Tìm học phần đã nhập...">
+                </div>
+                <div class="manual-actions">
+                  <button class="btn-outline" id="btnAddManualCourse" type="button">+ Thêm học phần</button>
+                </div>
+              </div>
+              <div class="manual-source-note">Dữ liệu Excel/nhập tay được dùng để tạo lịch trên trình duyệt. Mỗi dòng Excel là một buổi học; các dòng có cùng mã học phần và mã lớp sẽ được gom thành một lớp nhiều buổi.</div>
+              <div class="course-list" id="manualCourseList"></div>
+            </div>
+
+            <div class="box sel-panel">
+              <div class="sel-top">
+                <h3>Đã chọn</h3>
+                <div class="sel-count"><b id="selCourseNum">0</b><small>học phần</small></div>
+              </div>
+              <div class="donut-wrap">
+                <svg viewBox="0 0 120 120">
+                  <circle class="donut-bg" cx="60" cy="60" r="50"></circle>
+                  <circle class="donut-fg" id="donutFg" cx="60" cy="60" r="50" stroke-dasharray="314.16" stroke-dashoffset="88"></circle>
+                </svg>
+                <div class="donut-center">
+                  <b id="selCreditNum">0</b>
+                  <small>tín chỉ</small>
+                </div>
+              </div>
+              <div class="sel-list" id="schSelList"></div>
+              <button class="btn-primary w" id="toStep2" type="button" style="margin-top:18px">Tiếp tục thiết lập →</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- BƯỚC 2: THIẾT LẬP TIÊU CHÍ -->
+        <div class="sch-step" id="sch-step-2">
+          <div class="s2-grid">
+            <div class="box">
+              <div class="box-h">
+                <span class="n">1</span>
+                <div><h3>Học phần đã hoàn thành</h3><small>Dùng để kiểm tra điều kiện tiên quyết</small></div>
+                <button class="btn-outline" id="btnUploadTranscript" type="button">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 14v6h14v-6"/></svg>
+                  Tải bảng điểm
+                </button>
+                <input type="file" id="transcriptInput" accept=".csv,.xlsx" hidden>
+              </div>
+              <div class="box-b" style="padding:12px 20px 16px;gap:0" id="doneCourseList"></div>
+            </div>
+
+            <div class="box">
+              <div class="box-h">
+                <span class="n">2</span>
+                <div><h3>Giới hạn tín chỉ</h3><small>Khung quy định từ 12 đến 25 tín chỉ</small></div>
+              </div>
+              <div class="box-b">
+                <div class="cr-inputs">
+                  <div class="fl"><label for="minCr">Tối thiểu</label><input id="minCr" type="number" min="12" max="25" value="12" placeholder="Tín chỉ"></div>
+                  <span>đến</span>
+                  <div class="fl"><label for="maxCr">Tối đa</label><input id="maxCr" type="number" min="12" max="25" value="25" placeholder="Tín chỉ"></div>
+                </div>
+                <div class="cr-bar-wrap">
+                  <div class="cr-track"><div class="cr-fill" id="crFill" style="left:23%;right:30.7%"></div></div>
+                  <div class="cr-labels"><span>12</span><b id="crRangeTxt">15–21 tín chỉ</b><span>25</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="box">
+            <div class="box-h">
+              <span class="n">3</span>
+              <div><h3>Sở thích thời gian học</h3><small>SmartEdu dùng các lựa chọn này để xếp hạng phương án</small></div>
+            </div>
+            <div class="pref-body">
+              <div>
+                <label style="font-size:13.5px;font-weight:600;color:#252d42">Ca học ưu tiên</label>
+                <div class="seg-control" id="shiftSeg">
+                  <button type="button" class="active" data-sh="morning">Buổi sáng</button>
+                  <button type="button" class="afternoon" data-sh="afternoon">Buổi chiều</button>
+                  <button type="button" data-sh="evening">Buổi tối</button>
+                  <button type="button" data-sh="any">Không ưu tiên</button>
+                </div>
+              </div>
+              <div>
+                <label style="font-size:13.5px;font-weight:600;color:#252d42;display:block;margin-bottom:6px">Tiêu chí sắp xếp</label>
+                <div class="tg-row">
+                  <div class="tg-info"><b>Tránh học Thứ 7</b><small>Ưu tiên lịch từ Thứ 2 đến Thứ 6</small></div>
+                  <label class="switch"><input type="checkbox" id="tgNoSat" checked><span class="slider"></span></label>
+                </div>
+                <div class="tg-row">
+                  <div class="tg-info"><b>Gom lịch học</b><small>Cố gắng để trống 1–2 ngày mỗi tuần</small></div>
+                  <label class="switch"><input type="checkbox" id="tgCompact" checked><span class="slider"></span></label>
+                </div>
+                <div class="tg-row">
+                  <div class="tg-info"><b>Hạn chế thời gian chờ</b><small>Giảm khoảng trống giữa các ca học</small></div>
+                  <label class="switch"><input type="checkbox" id="tgNoGap" checked><span class="slider"></span></label>
+                </div>
+                <div class="tg-row">
+                  <div class="tg-info"><b>Giới hạn tiết trống trong ngày</b><small>Ưu tiên phương án không vượt giới hạn đã chọn</small></div>
+                  <select class="select" id="maxGapPeriods" aria-label="Số tiết trống tối đa trong ngày" style="max-width:150px">
+                    <option value="">Không giới hạn</option>
+                    <option value="0">Không có tiết trống</option>
+                    <option value="1">Tối đa 1 tiết</option>
+                    <option value="2">Tối đa 2 tiết</option>
+                    <option value="3">Tối đa 3 tiết</option>
+                    <option value="4">Tối đa 4 tiết</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="s2-footer">
+            <button class="btn-cancel" id="backStep1" type="button">Quay lại</button>
+            <button class="btn-primary" id="toStep3" type="button" style="padding:12px 24px">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="m19 16 .9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16Z"/></svg>
+              Tạo thời khóa biểu tối ưu
+            </button>
+          </div>
+        </div>
+
+        <!-- BƯỚC 3: PHƯƠNG ÁN ĐỀ XUẤT -->
+        <div class="sch-step" id="sch-step-3">
+          <div class="s3-grid">
+            <div class="box">
+              <div class="opt-head">
+                <h3>Phương án<br>hợp lệ</h3>
+                <small id="optHeadSummary">Chờ tạo phương án từ dữ liệu thực tế</small>
+              </div>
+              <div id="scheduleCheckDetails" class="check-details">Kết quả kiểm tra trùng lịch và tín chỉ sẽ hiển thị tại đây.</div>
+              <div class="opt-list" id="optList"></div>
+              <div class="opt-foot">
+                <button class="btn-compare" id="openCompare" type="button">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+                  So sánh phương án
+                </button>
+                <button class="btn-edit-crit" id="backStep2" type="button">Chỉnh sửa tiêu chí</button>
+              </div>
+            </div>
+
+            <div class="box">
+              <div class="tt-head">
+                <div>
+                  <div class="tt-title">
+                    <h3 id="ttOptTitle">Chưa chọn phương án</h3>
+                    <span class="best-pill" id="ttBestPill">Đề xuất tốt nhất</span>
+                  </div>
+                  <div class="tt-sub" id="ttSub">Tạo phương án để xem chi tiết thời khóa biểu.</div>
+                </div>
+                <div class="week-nav">
+                  <button type="button" id="prevWeek" aria-label="Tuần trước">‹</button>
+                  <span id="weekLabel">Tuần học</span>
+                  <button type="button" id="nextWeek" aria-label="Tuần sau">›</button>
+                </div>
+              </div>
+
+              <div class="tt-wrap">
+                <table class="tt">
+                  <thead>
+                    <tr>
+                      <th></th>
+                      <th>Chủ nhật</th>
+                      <th>Thứ 2</th>
+                      <th>Thứ 3</th>
+                      <th>Thứ 4</th>
+                      <th>Thứ 5</th>
+                      <th>Thứ 6</th>
+                      <th>Thứ 7</th>
+                    </tr>
+                  </thead>
+                  <tbody id="ttBody"></tbody>
+                </table>
+              </div>
+
+              <div class="ai-why">
+                <div class="ai-why-ic">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="m19 16 .9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16Z"/></svg>
+                </div>
+                <div class="ai-why-txt">
+                  <b>Tại sao phương án này phù hợp?</b>
+                  <small id="aiWhyDesc">Lý do xếp hạng sẽ hiển thị sau khi Backend tạo phương án.</small>
+                </div>
+                <button type="button" id="btnDetailEval">Chi tiết đánh giá</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== THƯ VIỆN LỊCH CÁ NHÂN ===== -->
+      <section class="page" id="page-saved-schedules">
+        <div class="page-head">
+          <div>
+            <div class="eyebrow">THƯ VIỆN CÁ NHÂN</div>
+            <h1 class="page-title">Lịch đã lưu</h1>
+            <p class="page-sub">Các phương án thời khóa biểu được lưu trong tài khoản SmartEdu của bạn.</p>
+          </div>
+          <button class="btn-primary" id="refreshSavedSchedules" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2"/></svg>
+            Làm mới
+          </button>
+        </div>
+        <div class="saved-schedule-grid" id="savedSchedulesList" aria-live="polite"></div>
+        <section class="saved-detail-box" id="savedScheduleDetail" hidden>
+          <div class="saved-detail-head">
+            <div><h2 id="savedDetailTitle"></h2><p id="savedDetailMeta"></p></div>
+            <button class="btn-outline" id="backToSavedSchedules" type="button">Quay lại thư viện</button>
+          </div>
+          <div class="week-nav" style="justify-content:flex-end;padding:12px 18px 0"><span id="savedWeekLabel">Lịch lặp theo tuần</span></div>
+          <div class="saved-week-wrap">
+            <table class="tt saved-week-table">
+              <thead><tr><th></th><th>Chủ nhật</th><th>Thứ 2</th><th>Thứ 3</th><th>Thứ 4</th><th>Thứ 5</th><th>Thứ 6</th><th>Thứ 7</th></tr></thead>
+              <tbody id="savedTtBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <!-- ===== HỒ SƠ CÁ NHÂN ===== -->
+      <section class="page" id="page-profile">
+        <div class="page-head"><div>
+          <h1 class="page-title">Hồ sơ cá nhân</h1>
+          <p class="page-sub">Quản lý thông tin và bảo mật tài khoản SmartEdu.</p>
+        </div></div>
+
+        <div class="profile-layout">
+          <aside class="side-card">
+            <div class="big-avatar">
+              <div class="face" id="bigAvatar">MA</div>
+              <button class="edit" type="button" id="editAvatar" aria-label="Đổi ảnh đại diện">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+              </button>
+              <input type="file" id="avatarInput" accept="image/*" hidden>
+            </div>
+            <h3 id="cardName">Nguyễn Minh Anh</h3>
+            <p class="code">SV102488 · K28</p>
+            <span class="verified">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>
+              Email đã xác thực
+            </span>
+            <div class="tabs" id="profileTabs">
+              <button type="button" data-tab="info" class="active">Thông tin cá nhân</button>
+              <button type="button" data-tab="password">Đổi mật khẩu</button>
+            </div>
+          </aside>
+
+          <div class="panel">
+            <div class="tab-pane active" id="tab-info">
+              <div class="panel-head"><h3>Thông tin cá nhân</h3><span>Cập nhật thông tin liên hệ của bạn</span></div>
+              <div class="panel-body">
+                <form id="profileForm" class="form-grid">
+                  <div class="field"><label for="pName">Họ và tên</label><input id="pName" value="Nguyễn Minh Anh" required></div>
+                  <div class="field"><label for="pId">Mã sinh viên</label><input id="pId" value="SV102488" disabled></div>
+                  <div class="field"><label for="pEmail">Email</label><input id="pEmail" type="email" value="minhanh@dtu.edu.vn" required></div>
+                  <div class="field"><label for="pPhone">Số điện thoại</label><input id="pPhone" type="tel" value="0905 246 810"></div>
+                  <div class="field"><label for="pGender">Giới tính</label>
+                    <select id="pGender"><option value="">Chọn giới tính</option><option value="female">Nữ</option><option value="male">Nam</option><option value="other">Khác</option></select>
+                  </div>
+                  <div class="field full"><label for="pAddress">Địa chỉ</label><input id="pAddress" value="Hải Châu, Đà Nẵng"></div>
+                  <div class="form-actions"><button class="btn-primary sm" type="submit">Lưu thay đổi</button></div>
+                </form>
+              </div>
+            </div>
+
+            <div class="tab-pane" id="tab-password">
+              <div class="panel-head"><h3>Đổi mật khẩu</h3><span>Mật khẩu mới cần có ít nhất 8 ký tự</span></div>
+              <div class="panel-body">
+                <form id="pwForm" class="pw-form">
+                  <div class="field"><label for="pwOld">Mật khẩu hiện tại</label><input id="pwOld" type="password" autocomplete="current-password" required></div>
+                  <div class="field"><label for="pwNew">Mật khẩu mới</label><input id="pwNew" type="password" autocomplete="new-password" minlength="8" required></div>
+                  <div class="field"><label for="pwConfirm">Xác nhận mật khẩu mới</label><input id="pwConfirm" type="password" autocomplete="new-password" minlength="8" required>
+                    <div class="hint" id="pwHint">Mật khẩu xác nhận không khớp.</div>
+                  </div>
+                  <button class="btn-primary sm" type="submit">Cập nhật mật khẩu</button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<!-- ============ UPLOAD POPUP ============ -->
+<div class="overlay" id="uploadOverlay">
+  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="uploadTitle">
+    <div class="modal-head">
+      <div class="modal-brand">SMARTEDU</div>
+      <h2 class="modal-title" id="uploadTitle">Tải lên học liệu</h2>
+      <button class="modal-close" id="closeUpload" type="button" aria-label="Đóng">&times;</button>
+    </div>
+
+    <div class="dropzone" id="dropzone" tabindex="0">
+      <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 14v6h14v-6"/></svg></div>
+      <strong id="dzText">Kéo thả tệp vào đây hoặc nhấn để chọn</strong>
+      <small>Hỗ trợ PDF, DOCX · Tối đa 10 MB</small>
+    </div>
+    <input type="file" id="fileInput" accept=".pdf,.docx" hidden>
+
+    <div class="picked" id="picked">
+      <div class="ficon" id="pickedExt">PDF</div>
+      <div class="fi"><b id="pickedName"></b><span id="pickedSize"></span></div>
+      <button type="button" id="removeFile" aria-label="Bỏ tệp">&times;</button>
+    </div>
+    <div class="error" id="uploadError"></div>
+
+    <div class="field">
+      <label for="materialName">Tên học liệu</label>
+      <input id="materialName" type="text" placeholder="Ví dụ: Mạng máy tính – Chương 5">
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn-cancel" id="cancelUpload" type="button">Hủy</button>
+      <button class="btn-submit" id="submitUpload" type="button">Tải lên và xử lý</button>
+    </div>
+  </section>
+</div>
+
+<!-- ============ MATERIAL VIEW POPUP ============ -->
+<div class="overlay" id="materialViewOverlay">
+  <section class="modal material-view-modal" role="dialog" aria-modal="true" aria-labelledby="materialViewTitle">
+    <div class="modal-head">
+      <div class="modal-brand">SMARTEDU</div>
+      <h2 class="modal-title" id="materialViewTitle">Nội dung học liệu</h2>
+      <button class="modal-close" id="closeMaterialView" type="button" aria-label="Đóng">&times;</button>
+    </div>
+    <div class="material-content" id="materialViewContent">Đang tải nội dung...</div>
+  </section>
+</div>
+
+<!-- ============ COMPARE MODAL ============ -->
+<div class="overlay" id="compareOverlay">
+  <section class="modal cmp-modal" role="dialog" aria-modal="true" aria-labelledby="cmpTitle">
+    <div class="modal-head">
+      <div class="modal-brand">SMARTEDU</div>
+      <h2 class="modal-title" id="cmpTitle">So sánh các phương án</h2>
+      <button class="modal-close" id="closeCompare" type="button" aria-label="Đóng">&times;</button>
+    </div>
+    <div class="cmp-grid" id="cmpGrid"></div>
+  </section>
+</div>
+
+<!-- ============ SAVE TIMETABLE MODAL (ẢNH 2) ============ -->
+<div class="overlay" id="saveTtOverlay">
+  <section class="modal save-tt-modal" role="dialog" aria-modal="true" aria-labelledby="saveTtTitle">
+    <div class="modal-head">
+      <div class="modal-brand">SMARTEDU</div>
+      <h2 class="modal-title" id="saveTtTitle">Lưu phương án thời khóa biểu</h2>
+      <button class="modal-close" id="closeSaveTt" type="button" aria-label="Đóng">&times;</button>
+    </div>
+    <div class="field" style="margin-top:8px">
+      <label for="planAliasInput">Tên gợi nhớ</label>
+      <input id="planAliasInput" type="text" maxlength="255" value="Lịch ưu tiên học sáng – HK2" placeholder="Nhập tên gợi nhớ cho phương án...">
+    </div>
+    <p class="save-tt-note">Bạn có thể xem, đổi tên hoặc xóa phương án này trong thư viện lịch cá nhân.</p>
+    <div class="modal-actions">
+      <button class="btn-cancel" id="cancelSaveTt" type="button">Hủy</button>
+      <button class="btn-submit" id="confirmSaveTt" type="button">Lưu phương án</button>
+    </div>
+  </section>
+</div>
+
+<div class="overlay" id="editSectionOverlay">
+  <section class="modal save-tt-modal" role="dialog" aria-modal="true" aria-labelledby="editSectionTitle">
+    <div class="modal-head">
+      <div class="modal-brand">SMARTEDU</div>
+      <h2 class="modal-title" id="editSectionTitle">Đổi lớp học phần</h2>
+      <button class="modal-close" id="closeEditSection" type="button" aria-label="Đóng">&times;</button>
+    </div>
+    <p id="editSectionCourse" class="save-tt-note"></p>
+    <div class="field" style="margin-top:12px">
+      <label for="editSectionSelect">Lớp khác cùng học phần</label>
+      <select id="editSectionSelect"></select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" id="cancelEditSection" type="button">Hủy</button>
+      <button class="btn-submit" id="confirmEditSection" type="button">Kiểm tra và áp dụng</button>
+    </div>
+  </section>
+</div>
+
+<div class="overlay" id="evalOverlay">
+  <section class="modal save-tt-modal" role="dialog" aria-modal="true" aria-labelledby="evalTitle">
+    <div class="modal-head">
+      <div class="modal-brand">SMARTEDU</div>
+      <h2 class="modal-title" id="evalTitle">Giải thích xếp hạng</h2>
+      <button class="modal-close" id="closeEval" type="button" aria-label="Đóng">&times;</button>
+    </div>
+    <div id="evalContent"></div>
+  </section>
+</div>
+
+<div class="overlay" id="manualCourseOverlay">
+  <section class="modal manual-course-modal" role="dialog" aria-modal="true" aria-labelledby="manualCourseTitle">
+    <div class="modal-head">
+      <div class="modal-brand">SMARTEDU</div>
+      <h2 class="modal-title" id="manualCourseTitle">Thêm học phần thủ công</h2>
+      <button class="modal-close" id="closeManualCourse" type="button" aria-label="Đóng">&times;</button>
+    </div>
+    <div class="manual-editor-grid">
+      <div class="field"><label for="manualCourseCode">Mã học phần</label><input id="manualCourseCode" maxlength="30" placeholder="VD: CS101"></div>
+      <div class="field"><label for="manualCourseName">Tên học phần</label><input id="manualCourseName" maxlength="120" placeholder="VD: Lập trình Java"></div>
+      <div class="field"><label for="manualCourseCredits">Tín chỉ</label><input id="manualCourseCredits" type="number" min="0.5" max="30" step="0.5" value="3"></div>
+    </div>
+    <div class="manual-sections-title"><span>Lớp học phần và lịch học</span><button class="btn-outline" id="btnAddManualSection" type="button">+ Thêm lớp học phần</button></div>
+    <div id="manualSectionList"></div>
+    <div class="modal-actions">
+      <button class="btn-cancel" id="cancelManualCourse" type="button">Hủy</button>
+      <button class="btn-submit" id="saveManualCourse" type="button">Lưu học phần</button>
+    </div>
+  </section>
+</div>
+
+<dialog class="modal ai-question-dialog" id="aiQuestionDialog" aria-labelledby="aiQuestionTitle">
+  <div class="modal-head"><h2 class="modal-title" id="aiQuestionTitle"></h2></div>
+  <form id="aiQuestionForm">
+    <div id="aiQuestionEditFields" hidden>
+      <div class="fl"><label for="aiQuestionContent">Nội dung câu hỏi</label><textarea id="aiQuestionContent" rows="3"></textarea></div>
+      <div class="fl" id="aiQuestionAnswerField"><label for="aiQuestionAnswer">Đáp án đúng</label><select id="aiQuestionAnswer"></select></div>
+      <div class="fl"><label for="aiQuestionExplanation">Giải thích</label><textarea id="aiQuestionExplanation" rows="2"></textarea></div>
+    </div>
+    <div class="fl" id="aiQuestionDifficultyField">
+      <label for="aiQuestionDifficulty">Độ khó</label>
+      <select id="aiQuestionDifficulty"><option value="EASY">Dễ</option><option value="MEDIUM">Trung bình</option><option value="HARD">Khó</option></select>
+    </div>
+    <div id="aiQuestionPreview" tabindex="-1" hidden></div>
+    <p class="ai-question-error" id="aiQuestionError" role="alert" hidden></p>
+    <div class="modal-actions">
+      <button class="btn-cancel" id="cancelAiQuestion" type="button">Hủy</button>
+      <button class="btn-submit" id="submitAiQuestion" type="submit">Lưu thay đổi</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="overlay" id="quizOv"><section class="modal quiz" id="quizBox"></section></div>
+<div class="toast" id="toast"><span class="t-ic">✓</span><span id="toastTxt"></span></div>
+
+<script>
+document.addEventListener("DOMContentLoaded", async function () {
+
+  /* ---------- helpers ---------- */
+  const $ = (id) => document.getElementById(id);
+  const API_BASE_URL = window.SMARTEDU_API_BASE_URL || (location.protocol === "file:" || (["localhost", "127.0.0.1"].includes(location.hostname) && location.port !== "8080") ? "http://localhost:8080" : location.origin);
+  const accessToken = localStorage.getItem("smartedu_access_token");
+  if (!accessToken) {
+    window.location.replace("super_index.html");
+    return;
+  }
+
+  window.addEventListener("storage", event => {
+    if (event.storageArea === localStorage && (event.key === "smartedu_access_token" || event.key === null)) {
+      window.location.reload();
+    }
+  });
+
+  function returnToLogin() {
+    if (localStorage.getItem("smartedu_access_token") === accessToken) {
+      localStorage.removeItem("smartedu_access_token");
+      localStorage.removeItem("smartedu_user");
+    }
+    window.location.replace("super_index.html");
+  }
+
+  async function request(path, options = {}) {
+    const response = await fetch(API_BASE_URL + path, {
+      ...options,
+      headers: {
+        ...(options.body != null && !(options.body instanceof FormData) ? {"Content-Type": "application/json"} : {}),
+        ...(options.headers || {}),
+        Authorization: "Bearer " + accessToken
+      }
+    });
+    if (response.status === 401) returnToLogin();
+    return response;
+  }
+
+  async function requestApi(path, options = {}) {
+    const response = await request(path, options);
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const fieldErrors = Array.isArray(payload.fieldErrors)
+        ? payload.fieldErrors.map(error => error.field + ": " + error.message).join("\n")
+        : "";
+      const error = new Error(fieldErrors || payload.message || "Không thể kết nối với máy chủ.");
+      error.status = response.status;
+      throw error;
+    }
+    return payload;
+  }
+
+  function applyProfile(profile) {
+    $("cardName").textContent = profile.fullName || "";
+    $("pName").value = profile.fullName || "";
+    $("pId").value = profile.studentCode || "Chưa cấp";
+    $("pEmail").value = profile.email || "";
+    $("pPhone").value = profile.phone || "";
+    $("pGender").value = profile.gender || "";
+    $("pAddress").value = profile.address || "";
+    document.querySelector(".user-info strong").textContent = profile.fullName || profile.username || "";
+    setAvatar(profile.avatarUrl || "");
+  }
+
+  const toastEl = $("toast"), toastTxt = $("toastTxt");
+  function toast(msg){
+    toastTxt.textContent = msg; toastEl.classList.add("show");
+    clearTimeout(toast.t); toast.t = setTimeout(()=>toastEl.classList.remove("show"), 2800);
+  }
+
+  let profile;
+  try {
+    const response = await requestApi("/api/users/me");
+    profile = response.data;
+  } catch (error) {
+    if (error.status !== 401) toast(error.message);
+    return;
+  }
+  if (localStorage.getItem("smartedu_access_token") !== accessToken) {
+    window.location.reload();
+    return;
+  }
+  const role = profile?.role?.toUpperCase();
+  if (role !== "STUDENT" && role !== "ADMIN") {
+    toast("Không xác định được vai trò của tài khoản. Vui lòng tải lại trang.");
+    return;
+  }
+  localStorage.setItem("smartedu_user", JSON.stringify({
+    id: profile.id, fullName: profile.fullName, username: profile.username, email: profile.email, role
+  }));
+  if (role === "ADMIN") {
+    window.location.replace("admin.html");
+    return;
+  }
+
+  function fmtDate(d){
+    return String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0")+"/"+d.getFullYear();
+  }
+  function fmtSize(b){
+    return b >= 1048576 ? (b/1048576).toFixed(1).replace(".",",")+" MB" : Math.max(1,Math.round(b/1024))+" KB";
+  }
+  function esc(s){ return String(s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+  /* ---------- NAVIGATION (SPA BACK/FORWARD COMPATIBLE) ---------- */
+  let ready = false;
+  const navButtons = document.querySelectorAll("#nav button");
+  function showPage(name, push = true){
+    if(!$("page-"+name)) name = "materials";
+    document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active", p.id==="page-"+name));
+    navButtons.forEach(b=>b.classList.toggle("active", b.dataset.page===name));
+    $("mainScroll").scrollTop = 0;
+    if(ready) onPage(name);
+
+    const currentHash = (location.hash || "").replace("#","");
+    if(currentHash !== name) {
+      if(push) {
+        history.pushState({ page: name }, "", "#"+name);
+      } else {
+        history.replaceState({ page: name }, "", "#"+name);
+      }
+    }
+  }
+
+  navButtons.forEach(b=>b.addEventListener("click", ()=>showPage(b.dataset.page, true)));
+
+  // Lắng nghe phím quay lại (Back) hoặc tiến lên (Forward) của trình duyệt
+  window.addEventListener("popstate", function(e) {
+    const pageFromState = e.state && e.state.page;
+    const pageFromHash = (location.hash || "").replace("#","");
+    const targetPage = pageFromState || pageFromHash || "materials";
+    if($("page-"+targetPage)) {
+      showPage(targetPage, false);
+    }
+  });
+
+  window.addEventListener("hashchange", function() {
+    const targetPage = (location.hash || "").replace("#","") || "materials";
+    if($("page-"+targetPage)) {
+      showPage(targetPage, false);
+    }
+  });
+
+  const initialHash = (location.hash || "").replace("#","");
+  const initialPage = $("page-"+initialHash) ? initialHash : "materials";
+  showPage(initialPage, false);
+  history.replaceState({ page: initialPage }, "", "#"+initialPage);
+
+  /* ---------- USER MENU ---------- */
+  const userMenu = $("userMenu"), userTrigger = $("userTrigger");
+  function setMenu(open){
+    userMenu.classList.toggle("open", open);
+    userTrigger.setAttribute("aria-expanded", open);
+  }
+  userTrigger.addEventListener("click", e=>{ e.stopPropagation(); setMenu(!userMenu.classList.contains("open")); });
+  $("goSettings").addEventListener("click", ()=>{ setMenu(false); showPage("profile", true); });
+  $("logoutBtn").addEventListener("click", async ()=>{
+    try {
+      await requestApi("/api/auth/logout", {method:"POST"});
+    } catch (error) {
+      toast(error.message);
+    } finally {
+      returnToLogin();
+    }
+  });
+
+  document.addEventListener("click", e=>{
+    if(!userMenu.contains(e.target)) setMenu(false);
+    if(!e.target.closest(".card-more")) document.querySelectorAll(".card-more.open").forEach(m=>m.classList.remove("open"));
+  });
+
+  /* ---------- MATERIALS DATA ---------- */
+  let seq = 0;
+  let materials = [];
+  const colors = {pdf:["t-pdf-0","t-pdf-1","t-pdf-2","t-pdf-3"],docx:["t-docx-0","t-docx-0","t-docx-0","t-docx-0"]};
+
+  async function loadMaterials(){
+    try {
+      const response = await requestApi("/api/learning-materials");
+      materials = (response.data || []).map((item, index) => ({
+        id: item.id,
+        name: item.title,
+        ext: (item.fileExtension || "").toLowerCase(),
+        size: fmtSize(item.fileSizeBytes || 0),
+        pages: 0,
+        date: item.uploadedAt ? new Date(item.uploadedAt) : new Date(),
+        status: item.processingStatus === "COMPLETED" ? "done" : "wait",
+        color: index % 4
+      }));
+      seq = materials.reduce((max, item) => Math.max(max, Number(item.id) || 0), 0);
+      render();
+    } catch (error) {
+      toast(error.message);
+    }
+  }
+
+  const grid = $("grid");
+  function render(){
+    const q = $("searchInput").value.trim().toLowerCase();
+    const type = $("filterType").value, sort = $("sortBy").value;
+    let list = materials.filter(m => (type==="all"||m.ext===type) && m.name.toLowerCase().includes(q));
+    list.sort((a,b)=> sort==="name" ? a.name.localeCompare(b.name,"vi") :
+                      sort==="oldest" ? a.date-b.date || a.id-b.id : b.date-a.date || b.id-a.id);
+
+    let html = list.map(m=>{
+      const cls = colors[m.ext][m.color % 4];
+      const meta = m.ext.toUpperCase()+" · "+m.size+(m.pages?" · "+m.pages+" trang":"");
+      return `
+      <article class="card" data-id="${m.id}">
+        <div class="card-cover">
+          <div class="file-icon ${cls}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>
+            <span>${m.ext.toUpperCase()}</span>
+          </div>
+        </div>
+        <div class="card-more">
+          <button type="button" class="more-btn" aria-label="Tùy chọn">•••</button>
+          <div class="more-pop">
+            <button type="button" class="rename">Đổi tên</button>
+            <button type="button" class="del">Xóa học liệu</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <span class="badge ${m.status}">${m.status==="done"?"Đã xử lý":"Đang xử lý"}</span>
+          <h3 class="card-title">${esc(m.name)}</h3>
+          <div class="card-meta">${meta}<br>Đã tải lên ${fmtDate(m.date)}</div>
+          <div class="card-actions">
+            <button class="btn-outline view" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+              Xem nội dung
+            </button>
+            <button class="btn-link gen" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="m19 16 .9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16Z"/></svg>
+              Tạo câu hỏi
+            </button>
+          </div>
+        </div>
+      </article>`;
+    }).join("");
+
+    if(!list.length) html = `<div class="empty">Không tìm thấy học liệu phù hợp.</div>`;
+
+    html += `
+      <button class="add-card" id="addCard" type="button">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 14v6h14v-6"/></svg></div>
+        <strong>Tải học liệu mới</strong>
+        <small>PDF hoặc DOCX, tối đa 10 MB</small>
+      </button>`;
+    grid.innerHTML = html;
+  }
+
+  grid.addEventListener("click", e=>{
+    if(e.target.closest("#addCard")) return openModal();
+    const card = e.target.closest(".card"); if(!card) return;
+    const m = materials.find(x=>x.id==card.dataset.id);
+    if(e.target.closest(".more-btn")){
+      e.stopPropagation();
+      const box = card.querySelector(".card-more"), was = box.classList.contains("open");
+      document.querySelectorAll(".card-more.open").forEach(x=>x.classList.remove("open"));
+      box.classList.toggle("open", !was);
+    } else if(e.target.closest(".del")){
+      if(confirm("Xóa học liệu “"+m.name+"”?")){ materials = materials.filter(x=>x!==m); render(); toast("Đã xóa học liệu"); }
+    } else if(e.target.closest(".rename")){
+      const n = prompt("Tên học liệu mới:", m.name);
+      if(n && n.trim()){ m.name = n.trim(); render(); toast("Đã đổi tên học liệu"); }
+    } else if(e.target.closest(".view")){
+      openMaterialView(m);
+    } else if(e.target.closest(".gen")){
+      openAIFor(m);
+    }
+  });
+
+  const materialViewOverlay = $("materialViewOverlay");
+  function openMaterialView(material){
+    $("materialViewTitle").textContent = material.name;
+    $("materialViewContent").textContent = "Đang tải nội dung...";
+    materialViewOverlay.classList.add("open");
+    document.body.classList.add("modal-open");
+
+    requestApi("/api/learning-materials/" + material.id + "/content")
+      .then(response => {
+        const content = response.data;
+        $("materialViewTitle").textContent = content.title || material.name;
+        $("materialViewContent").textContent =
+          content.extractedText && content.extractedText.trim()
+            ? content.extractedText
+            : "Học liệu này chưa có nội dung trích xuất.";
+      })
+      .catch(error => {
+        $("materialViewContent").textContent = error.message;
+      });
+  }
+  function closeMaterialView(){
+    materialViewOverlay.classList.remove("open");
+    document.body.classList.remove("modal-open");
+  }
+  $("closeMaterialView").addEventListener("click", closeMaterialView);
+  materialViewOverlay.addEventListener("mousedown", e=>{
+    if(e.target === materialViewOverlay) closeMaterialView();
+  });
+
+  ["searchInput","filterType","sortBy"].forEach(id=>$(id).addEventListener("input", render));
+  render();
+  loadMaterials();
+
+  /* ---------- UPLOAD POPUP ---------- */
+  const overlay = $("uploadOverlay"), dropzone = $("dropzone"), fileInput = $("fileInput");
+  const picked = $("picked"), errBox = $("uploadError"), nameInput = $("materialName");
+  const MAX = 10*1024*1024;
+  let currentFile = null, nameTouched = false;
+
+  function showError(msg){ errBox.textContent = msg; errBox.classList.toggle("show", !!msg); }
+  function resetModal(){
+    currentFile = null; nameTouched = false; fileInput.value = ""; nameInput.value = "";
+    picked.classList.remove("show"); showError(""); dropzone.classList.remove("drag");
+  }
+  function openModal(){
+    resetModal(); overlay.classList.add("open"); document.body.classList.add("modal-open");
+  }
+  function closeModal(){ overlay.classList.remove("open"); document.body.classList.remove("modal-open"); }
+
+  function setFile(file){
+    showError("");
+    if(!file) return;
+    const ext = (file.name.split(".").pop()||"").toLowerCase();
+    if(!["pdf","docx"].includes(ext)) return showError("Chỉ hỗ trợ tệp PDF hoặc DOCX.");
+    if(file.size > MAX) return showError("Tệp vượt quá dung lượng tối đa 20 MB.");
+    currentFile = file;
+    $("pickedExt").textContent = ext.toUpperCase();
+    $("pickedName").textContent = file.name;
+    $("pickedSize").textContent = fmtSize(file.size);
+    picked.classList.add("show");
+    if(!nameTouched) nameInput.value = file.name.replace(/\.[^.]+$/,"");
+  }
+
+  $("openUpload").addEventListener("click", openModal);
+  $("closeUpload").addEventListener("click", closeModal);
+  $("cancelUpload").addEventListener("click", closeModal);
+  overlay.addEventListener("mousedown", e=>{ if(e.target===overlay) closeModal(); });
+  document.addEventListener("keydown", e=>{ if(e.key==="Escape"){ closeModal(); closeMaterialView(); closeCompareModal(); closeSaveTtModal(); setMenu(false); } });
+
+  dropzone.addEventListener("click", ()=>fileInput.click());
+  dropzone.addEventListener("keydown", e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); fileInput.click(); } });
+  fileInput.addEventListener("change", ()=>setFile(fileInput.files[0]));
+  nameInput.addEventListener("input", ()=>{ nameTouched = true; });
+  $("removeFile").addEventListener("click", ()=>{ currentFile=null; fileInput.value=""; picked.classList.remove("show"); });
+
+  ["dragenter","dragover"].forEach(ev=>dropzone.addEventListener(ev, e=>{
+    e.preventDefault(); e.stopPropagation(); dropzone.classList.add("drag");
+  }));
+  ["dragleave","drop"].forEach(ev=>dropzone.addEventListener(ev, e=>{
+    e.preventDefault(); e.stopPropagation(); dropzone.classList.remove("drag");
+  }));
+  dropzone.addEventListener("drop", e=>{
+    const files = e.dataTransfer.files;
+    if(files && files.length){ if(files.length>1) toast("Chỉ nhận 1 tệp mỗi lần, đã chọn tệp đầu tiên"); setFile(files[0]); }
+  });
+  ["dragover","drop"].forEach(ev=>window.addEventListener(ev, e=>{ if(!e.target.closest("#dropzone")) e.preventDefault(); }));
+
+  $("submitUpload").addEventListener("click", async ()=>{
+    if(!currentFile) return showError("Vui lòng chọn một tệp PDF hoặc DOCX.");
+    const name = nameInput.value.trim();
+    if(!name){ showError("Vui lòng nhập tên học liệu."); return nameInput.focus(); }
+
+    const submitButton = $("submitUpload");
+    submitButton.disabled = true;
+    submitButton.textContent = "Đang tải lên...";
+    try {
+      const formData = new FormData();
+      formData.append("title", name);
+      formData.append("file", currentFile);
+      const payload = await requestApi("/api/learning-materials", {
+        method: "POST",
+        body: formData
+      });
+
+      closeModal();
+      $("sortBy").value = "newest";
+      $("searchInput").value = "";
+      $("filterType").value = "all";
+      await loadMaterials();
+      showPage("materials");
+      toast(payload.message || "Đã tải và lưu học liệu vào database");
+    } catch (error) {
+      showError(error.message);
+    } finally {
+      submitButton.disabled = false;
+      submitButton.textContent = "Tải lên và xử lý";
+    }
+  });
+
+  /* ---------- PROFILE ---------- */
+  document.querySelectorAll("#profileTabs button").forEach(btn=>{
+    btn.addEventListener("click", ()=>{
+      document.querySelectorAll("#profileTabs button").forEach(x=>x.classList.toggle("active", x===btn));
+      document.querySelectorAll(".tab-pane").forEach(p=>p.classList.toggle("active", p.id==="tab-"+btn.dataset.tab));
+    });
+  });
+
+  function initials(n){
+    const w = n.trim().split(/\s+/);
+    return ((w.length>1 ? w[w.length-2][0] : "")+w[w.length-1][0]).toUpperCase();
+  }
+  function setAvatar(src){
+    $("bigAvatar").innerHTML = src ? '<img alt="" src="'+src+'">' : initials($("pName").value);
+    document.querySelectorAll(".topbar .avatar").forEach(a=>{
+      a.innerHTML = src ? '<img alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%" src="'+src+'">' : initials($("pName").value);
+    });
+  }
+  let avatarSrc = "";
+  $("editAvatar").addEventListener("click", ()=>$("avatarInput").click());
+  $("avatarInput").addEventListener("change", e=>{
+    const f = e.target.files[0]; if(!f) return;
+    if(!f.type.startsWith("image/")) return toast("Vui lòng chọn một tệp ảnh");
+    if(f.size > 5*1024*1024) return toast("Ảnh tối đa 5 MB");
+    const r = new FileReader();
+    r.onload = ()=>{ avatarSrc = r.result; setAvatar(avatarSrc); toast("Đã cập nhật ảnh đại diện"); };
+    r.readAsDataURL(f);
+  });
+
+  $("profileForm").addEventListener("submit", async e=>{
+    e.preventDefault();
+    const name = $("pName").value.trim();
+    const submitButton = e.target.querySelector("button[type='submit']");
+    submitButton.disabled = true;
+    try {
+      const response = await requestApi("/api/users/me", {
+        method: "PUT",
+        body: JSON.stringify({
+          fullName: name,
+          phone: $("pPhone").value.trim(),
+          gender: $("pGender").value,
+          address: $("pAddress").value.trim()
+        })
+      });
+      applyProfile(response.data);
+      const storedUser = JSON.parse(localStorage.getItem("smartedu_user") || "{}");
+      localStorage.setItem("smartedu_user", JSON.stringify({...storedUser, fullName: response.data.fullName}));
+      toast(response.message || "Đã lưu thay đổi");
+    } catch (error) {
+      toast(error.message);
+    } finally {
+      submitButton.disabled = false;
+    }
+  });
+
+  const pwNew = $("pwNew"), pwConfirm = $("pwConfirm"), pwHint = $("pwHint");
+  pwConfirm.addEventListener("input", ()=>pwHint.classList.remove("show"));
+  $("pwForm").addEventListener("submit", async e=>{
+    e.preventDefault();
+    if(pwNew.value !== pwConfirm.value){ pwHint.classList.add("show"); return pwConfirm.focus(); }
+    const submitButton = e.target.querySelector("button[type='submit']");
+    submitButton.disabled = true;
+    try {
+      const response = await requestApi("/api/users/me/password", {
+        method: "PUT",
+        body: JSON.stringify({
+          currentPassword: $("pwOld").value,
+          newPassword: pwNew.value,
+          confirmPassword: pwConfirm.value
+        })
+      });
+      e.target.reset();
+      pwHint.classList.remove("show");
+      toast(response.message || "Đã cập nhật mật khẩu");
+    } catch (error) {
+      toast(error.message);
+    } finally {
+      submitButton.disabled = false;
+    }
+  });
+
+  applyProfile(profile);
+
+  /* ================= CÂU HỎI AI + TỰ LUYỆN ================= */
+  const LET="ABCD";
+  const QUESTION_DIFFICULTY_LABELS=new Map([["EASY","Dễ"],["MEDIUM","Trung bình"],["HARD","Khó"]]);
+  const ICO_E='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+  const ICO_R='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-15-6.7L3 8M3 3v5h5M3 12a9 9 0 0 0 15 6.7L21 16M21 21v-5h-5"/></svg>';
+  const SET_COL=[["#e8f0fd","#3f7fe0"],["#efedff","#6659ca"],["#e6f7f0","#19a074"],["#fff4de","#d38a10"]];
+  const pad=n=>String(n).padStart(2,"0");
+  const shuffle=a=>a.map(v=>[Math.random(),v]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]);
+  const scoreCls=v=>v>=8?"":v>=6.5?"mid":"low";
+
+  const questionOptions=q=>(q.options||[]).slice().sort((a,b)=>(a.displayOrder||0)-(b.displayOrder||0));
+
+  const qOf=q=>{
+    if(q && q.quizTestQuestionId){
+      return ["mc",q.content,(q.options||[]).map(o=>o.content),-1,"", ""];
+    }
+    if(!q || !q.content) return ["mc","Câu hỏi không khả dụng",[],0,"Không có dữ liệu câu hỏi.",""];
+    const options=questionOptions(q);
+    const correct=options.findIndex(o=>o.isCorrect===true);
+    return [
+      q.questionType==="TRUE_FALSE"?"tf":"mc",
+      q.content,
+      options.map(o=>o.content),
+      Math.max(correct,0),
+      (q.explanation||"Không có giải thích.")+(q.referenceExcerpt?"<br><b>Nguồn:</b> "+q.referenceExcerpt:""),
+      q.referenceExcerpt||""
+    ];
+  };
+
+  let savedSets=[];
+  let attempts=[];
+  let cur=null;
+  let setSeq=4;
+
+  function tabs(id,cb){document.querySelectorAll("#"+id+" button").forEach(b=>b.addEventListener("click",()=>cb(b.dataset.t)));}
+  function setTab(bar,prefix,t){
+    document.querySelectorAll("#"+bar+" button").forEach(b=>b.classList.toggle("active",b.dataset.t===t));
+    document.querySelectorAll('[id^="'+prefix+'"].tp').forEach(p=>p.classList.toggle("active",p.id===prefix+t));
+  }
+  tabs("aiTabs",t=>setTab("aiTabs","ai-",t));
+  tabs("prTabs",t=>setTab("prTabs","pr-",t));
+
+  function onPage(name){
+    if(name==="ai") refreshAI();
+    if(name==="practice") refreshPractice();
+    if(name==="saved-schedules") window.dispatchEvent(new Event("smartedu:show-saved-schedules"));
+  }
+  let pendingSrc=null;
+  function openAIFor(m){ pendingSrc=m.id; showPage("ai"); setTab("aiTabs","ai-","new"); }
+
+  /* ----- Câu hỏi AI ----- */
+  function refreshAI(){
+    const sel=$("aiSrc"), keep=pendingSrc||sel.value;
+    sel.innerHTML=materials.map(m=>`<option value="${m.id}" ${m.status!=="done"?"disabled":""}>${esc(m.name)}${m.status!=="done"?" (đang xử lý)":""}</option>`).join("");
+    if(keep && materials.some(m=>m.id==keep&&m.status==="done")) sel.value=keep;
+    pendingSrc=null; refreshScope(); loadSavedSets();
+  }
+  async function loadSavedSets(){
+    try{
+      const response=await requestApi("/api/ai/question-sets");
+      savedSets=(response.data||[]).filter(s=>s.setStatus==="SAVED").map(s=>({
+        id:s.id,name:s.title,date:s.savedAt?new Date(s.savedAt):new Date(),qs:s.questions||[]
+      }));
+      $("savedCnt").textContent=savedSets.length;
+      renderSets();
+    }catch(error){
+      $("savedCnt").textContent="0";
+      toast(error.message);
+    }
+  }
+  function refreshScope(){
+    const m=materials.find(x=>x.id==$("aiSrc").value), p=m&&m.pages;
+    $("aiScope").innerHTML= p ? `<option>Toàn bộ tài liệu (${p} trang)</option><option>Nửa đầu (trang 1–${Math.ceil(p/2)})</option><option>Nửa sau (trang ${Math.ceil(p/2)+1}–${p})</option>` : "<option>Toàn bộ tài liệu</option>";
+  }
+  $("aiSrc").addEventListener("change",refreshScope);
+  document.querySelectorAll(".chip[data-ty]").forEach(c=>c.addEventListener("click",()=>{
+    const on=document.querySelectorAll(".chip[data-ty].on");
+    if(c.classList.contains("on")&&on.length===1) return toast("Cần chọn ít nhất một dạng câu hỏi");
+    c.classList.toggle("on");
+  }));
+
+  $("aiGen").addEventListener("click",async ()=>{
+    const m=materials.find(x=>x.id==$("aiSrc").value); if(!m) return toast("Vui lòng chọn học liệu đã xử lý");
+    const types=[...document.querySelectorAll(".chip[data-ty].on")].map(c=>c.dataset.ty);
+    let n=Math.max(5,Math.min(20,parseInt($("aiNum").value)||10)); $("aiNum").value=n;
+    const btn=$("aiGen"); btn.disabled=true; btn.textContent="AI đang tạo câu hỏi...";
+    $("aiList").innerHTML='<div class="empty-r"><b>Đang phân tích học liệu...</b>Vui lòng chờ trong giây lát.</div>';
+    try {
+      const selectedType=types.includes("tf")&&!types.includes("mc")?"TRUE_FALSE":"MULTIPLE_CHOICE";
+      const response=await requestApi("/api/ai/questions/generate",{
+        method:"POST",
+        body:JSON.stringify({
+          learningMaterialId:m.id,
+          contentScope:"FULL_DOCUMENT",
+          scopeDescription:$("aiScope").value,
+          questionType:selectedType,
+          questionCount:n,
+          difficulty:$("aiLv").value,
+          setTitle:"Ôn tập "+m.name
+        })
+      });
+      if(!response.data || !Array.isArray(response.data.questions) || !response.data.questions.length){
+        throw new Error("AI không trả về câu hỏi hợp lệ.");
+      }
+      cur={id:response.data.id,name:response.data.title,qs:response.data.questions,saved:false};
+      renderCur();
+      toast(response.message||"Đã tạo bộ câu hỏi bằng AI");
+    } catch(error){
+      $("aiList").innerHTML='<div class="empty-r"><b>Không thể tạo câu hỏi</b>'+esc(error.message)+"</div>";
+      $("aiMeta").textContent="Tạo câu hỏi thất bại";
+      toast(error.message);
+    } finally {
+      btn.disabled=false; btn.textContent="Tạo câu hỏi bằng AI";
+    }
+  });
+
+  function optionLabel(option,index){
+    return option.optionLabel||String.fromCharCode(65+index);
+  }
+
+  function qHTML(q,i,preview=false){
+    const difficulty=QUESTION_DIFFICULTY_LABELS.get(q.difficulty)||"Chưa xác định";
+    const ops=questionOptions(q).map((option,index)=>{
+      const correct=option.isCorrect===true;
+      const label=q.questionType==="TRUE_FALSE" ? "" : `<i>${esc(optionLabel(option,index))}</i>`;
+      return `<div class="op${correct?" ok":""}">${label}${esc(option.content)}${correct?'<em aria-label="Đáp án đúng">✓</em>':""}</div>`;
+    }).join("");
+    const actions=preview?"":`<span class="sp"></span>
+      <button type="button" data-a="edit" aria-label="Sửa câu hỏi ${i+1}">${ICO_E} Sửa</button>
+      <button type="button" data-a="regen" aria-label="Tạo lại câu hỏi ${i+1}">${ICO_R} Tạo lại</button>`;
+    const source=q.referenceExcerpt ? `<p>Nguồn${q.referencePage ? ` · Trang ${esc(q.referencePage)}` : ""}: ${esc(q.referenceExcerpt)}</p>` : "";
+    return `<div class="q" data-i="${i}"><div class="q-h"><b>${preview?"CÂU MỚI":`CÂU ${i+1}`}</b><span class="lv">${difficulty}</span>${actions}</div>
+      <div class="q-t">${esc(q.content)}</div><div class="ops">${ops}</div>
+      <details><summary>Xem giải thích &amp; nguồn tham chiếu</summary><p style="margin-top:8px">${esc(q.explanation||"Không có giải thích.")}</p>${source}</details></div>`;
+  }
+  function renderCur(){
+    const box=$("aiList");
+    if(!cur||!cur.qs.length){box.innerHTML='<div class="empty-r"><b>Chưa có câu hỏi nào</b>Chọn học liệu và bấm “Tạo câu hỏi bằng AI”.</div>';$("aiMeta").textContent="Chưa có câu hỏi";$("aiSave").style.display="none";return;}
+    const hasTf=cur.qs.some(q=>qOf(q)[0]==="tf"), hasMc=cur.qs.some(q=>qOf(q)[0]==="mc");
+    $("aiMeta").textContent=cur.qs.length+" câu hỏi · "+[hasMc&&"Trắc nghiệm",hasTf&&"Đúng/Sai"].filter(Boolean).join(" & ");
+    $("aiSave").style.display=cur.saved?"none":"inline-flex";
+    box.innerHTML=cur.qs.map((q,i)=>qHTML(q,i)).join("");
+  }
+  const questionDialog=$("aiQuestionDialog");
+  const questionForm=$("aiQuestionForm");
+  const questionContent=$("aiQuestionContent");
+  const questionAnswer=$("aiQuestionAnswer");
+  const questionExplanation=$("aiQuestionExplanation");
+  const questionDifficulty=$("aiQuestionDifficulty");
+  const questionPreview=$("aiQuestionPreview");
+  const submitQuestion=$("submitAiQuestion");
+  const cancelQuestion=$("cancelAiQuestion");
+  let questionAction=null;
+
+  function showQuestionError(message=""){
+    const error=$("aiQuestionError");
+    error.textContent=message;
+    error.hidden=!message;
+  }
+
+  $("aiList").addEventListener("click",event=>{
+    const button=event.target.closest("button[data-a]");
+    if(!button||!cur||questionDialog.open) return;
+    const index=Number(button.closest(".q").dataset.i);
+    const question=cur.qs[index];
+    const editing=button.dataset.a==="edit";
+    questionAction={set:cur,index,question,editing,previewId:null};
+
+    $("aiQuestionTitle").textContent=editing ? `Sửa câu hỏi ${index+1}` : `Tạo lại câu hỏi ${index+1}`;
+    $("aiQuestionEditFields").hidden=!editing;
+    questionContent.required=editing;
+    questionContent.value=question.content;
+    questionExplanation.value=question.explanation||"";
+    const options=editing ? questionOptions(question).filter(option=>option.id!=null) : [];
+    $("aiQuestionAnswerField").hidden=!options.length;
+    questionAnswer.disabled=!options.length;
+    questionAnswer.required=options.length>0;
+    questionAnswer.replaceChildren(new Option("Chọn đáp án đúng", ""), ...options.map((option,index)=>{
+      const label=question.questionType==="TRUE_FALSE" ? option.content : `${optionLabel(option,index)}. ${option.content}`;
+      return new Option(label,String(option.id));
+    }));
+    const correctOptions=options.filter(option=>option.isCorrect===true);
+    questionAnswer.value=correctOptions.length===1 ? String(correctOptions[0].id) : "";
+    $("aiQuestionDifficultyField").hidden=false;
+    questionDifficulty.value=QUESTION_DIFFICULTY_LABELS.has(question.difficulty) ? question.difficulty : "MEDIUM";
+    questionPreview.hidden=true;
+    questionPreview.replaceChildren();
+    submitQuestion.textContent=editing ? "Lưu thay đổi" : "Tạo bản xem trước";
+    cancelQuestion.textContent="Hủy";
+    showQuestionError();
+    questionDialog.showModal();
+    (editing ? questionContent : questionDifficulty).focus();
+  });
+
+  async function submitQuestionRequest(path,method,body,onSuccess){
+    if(submitQuestion.disabled) return;
+    const idleLabel=submitQuestion.textContent;
+    submitQuestion.textContent=idleLabel==="Tạo bản xem trước" ? "AI đang tạo câu hỏi..." : "Đang xử lý...";
+    const pendingLabel=submitQuestion.textContent;
+    submitQuestion.disabled=true;
+    cancelQuestion.disabled=true;
+    questionForm.setAttribute("aria-busy","true");
+    showQuestionError();
+    try {
+      const response=await requestApi(path,{method,body:body===undefined ? undefined : JSON.stringify(body)});
+      onSuccess(response);
+    } catch(error){
+      showQuestionError(error.message||"Không thể xử lý câu hỏi. Vui lòng thử lại.");
+    } finally {
+      if(submitQuestion.textContent===pendingLabel) submitQuestion.textContent=idleLabel;
+      submitQuestion.disabled=false;
+      cancelQuestion.disabled=false;
+      questionForm.removeAttribute("aria-busy");
+    }
+  }
+
+  function finishQuestionAction(response,action){
+    action.set.qs[action.index]=response.data;
+    questionDialog.close();
+    if(cur===action.set){
+      renderCur();
+      const mode=action.editing ? "edit" : "regen";
+      $("aiList").querySelector(`[data-i="${action.index}"] button[data-a="${mode}"]`)?.focus();
+    }
+    toast(response.message);
+  }
+
+  questionForm.addEventListener("submit",event=>{
+    event.preventDefault();
+    const action=questionAction;
+    if(!action) return;
+    const path=`/api/ai/questions/${action.question.id}`;
+    if(action.editing){
+      const content=questionContent.value.trim();
+      if(!content){
+        showQuestionError("Vui lòng nhập nội dung câu hỏi.");
+        questionContent.focus();
+        return;
+      }
+      const body={content,explanation:questionExplanation.value,difficulty:questionDifficulty.value};
+      if(questionAnswer.value) body.correctOptionId=Number(questionAnswer.value);
+      submitQuestionRequest(path,"PUT",body,response=>finishQuestionAction(response,action));
+    } else if(action.previewId){
+      submitQuestionRequest(`${path}/regenerate/confirm`,"POST",{previewQuestionId:action.previewId},
+        response=>finishQuestionAction(response,action));
+    } else {
+      submitQuestionRequest(`${path}/regenerate`,"POST",{difficulty:questionDifficulty.value},response=>{
+        const {previewQuestionId,previewQuestion}=response.data;
+        action.previewId=previewQuestionId;
+        $("aiQuestionDifficultyField").hidden=true;
+        questionPreview.innerHTML=qHTML(previewQuestion,action.index,true);
+        questionPreview.hidden=false;
+        $("aiQuestionTitle").textContent=`Xem trước câu hỏi ${action.index+1}`;
+        submitQuestion.textContent="Dùng câu mới";
+        cancelQuestion.textContent="Giữ câu cũ";
+        questionPreview.focus();
+      });
+    }
+  });
+
+  function cancelQuestionAction(){
+    if(cancelQuestion.disabled||!questionAction) return;
+    const action=questionAction;
+    if(!action.previewId){
+      questionDialog.close();
+      return;
+    }
+    const path=`/api/ai/questions/${action.question.id}/regenerate/reject?previewQuestionId=${action.previewId}`;
+    submitQuestionRequest(path,"POST",undefined,response=>finishQuestionAction(response,action));
+  }
+
+  cancelQuestion.addEventListener("click",cancelQuestionAction);
+  questionDialog.addEventListener("cancel",event=>{
+    event.preventDefault();
+    cancelQuestionAction();
+  });
+  questionDialog.addEventListener("close",()=>{if(!questionDialog.open) questionAction=null;});
+  $("aiSave").addEventListener("click",async ()=>{
+    if(!cur || !cur.id) return toast("Chưa có bộ câu hỏi để lưu");
+    const name=prompt("Tên bộ câu hỏi:",cur.name); if(!name||!name.trim()) return;
+    $("aiSave").disabled=true;
+    try{
+      const response=await requestApi("/api/ai/question-sets/"+cur.id+"/save",{
+        method:"POST",
+        body:JSON.stringify({title:name.trim(),description:"Bộ câu hỏi được tạo bằng Gemini"})
+      });
+      cur.saved=true;
+      await loadSavedSets();
+      renderCur();
+      setTab("aiTabs","ai-","saved");
+      toast(response.message||"Đã lưu bộ câu hỏi");
+    }catch(error){toast(error.message);}
+    finally{$("aiSave").disabled=false;}
+  });
+
+  function renderSets(){
+    $("setGrid").innerHTML=savedSets.length?savedSets.map((s,i)=>{const c=SET_COL[i%4];return `
+     <article class="box set" data-id="${s.id}"><div class="set-ic" style="background:${c[0]};color:${c[1]}">${ICO_DOC}</div>
+      <div class="card-more"><button type="button" class="more-btn">•••</button><div class="more-pop"><button type="button" class="rn">Đổi tên</button></div></div>
+      <h3>${esc(s.name)}</h3><p>${s.qs.length} câu · Đã lưu ${fmtDate(s.date)}</p>
+      <div class="acts"><button class="btn-outline view" type="button">Xem lại</button><button class="btn-primary s2 prac" type="button">Tự luyện</button></div></article>`;}).join(""):'<div class="empty">Chưa có bộ câu hỏi nào được lưu.</div>';
+  }
+  const ICO_DOC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>';
+  $("setGrid").addEventListener("click",e=>{
+    const card=e.target.closest(".set"); if(!card) return;
+    const s=savedSets.find(x=>x.id==card.dataset.id);
+    if(e.target.closest(".more-btn")){e.stopPropagation();const bx=card.querySelector(".card-more"),w=bx.classList.contains("open");document.querySelectorAll(".card-more.open").forEach(x=>x.classList.remove("open"));bx.classList.toggle("open",!w);}
+    else if(e.target.closest(".rn")){
+      const n=prompt("Tên mới:",s.name);
+      if(n&&n.trim()){
+        requestApi("/api/ai/question-sets/"+s.id+"/save",{method:"POST",body:JSON.stringify({title:n.trim(),description:"Bộ câu hỏi SmartEdu"})})
+          .then(()=>{s.name=n.trim();renderSets();toast("Đã đổi tên bộ câu hỏi");})
+          .catch(error=>toast(error.message));
+      }
+    }
+    else if(e.target.closest(".view")){
+      requestApi("/api/ai/question-sets/"+s.id).then(response=>{
+        cur={id:response.data.id,name:response.data.title,qs:response.data.questions||[],saved:true};
+        renderCur();setTab("aiTabs","ai-","new");
+      }).catch(error=>toast(error.message));
+    }
+    else if(e.target.closest(".prac")){showPage("practice");$("prSet").value=s.id;updSum();}
+  });
+
+  /* ----- Tự luyện & Câu trả lời sai ----- */
+  let dur=15;
+  let wrongList = [];
+  let wrongQuestionsLoadError = "";
+  const ACTIVE_REVIEW_STORAGE_KEY = "smartedu_active_review_session_id";
+
+  async function refreshPractice(){
+    await loadSavedSets();
+    const keep=$("prSet").value;
+    $("prSet").innerHTML=savedSets.map(s=>`<option value="${s.id}">${esc(s.name)} (${s.qs.length} câu)</option>`).join("")||'<option value="">Chưa có bộ câu hỏi đã lưu</option>';
+    if(keep&&savedSets.some(s=>s.id==keep)) $("prSet").value=keep;
+    updSum();
+    try{
+      const response=await requestApi("/api/ai/quizzes/history");
+      const data=response.data||{};
+      attempts=(data.history||[]).map((h,index)=>({
+        name:h.quizTitle||"Bài kiểm tra",
+        date:h.submittedAt?new Date(h.submittedAt):new Date(),
+        time: h.durationSeconds ? pad(Math.floor(h.durationSeconds/60))+":"+pad(h.durationSeconds%60) : "0:00",
+        ok:h.correctCount||0,
+        total:(h.correctCount||0)+(h.incorrectCount||0)+(h.unansweredCount||0),
+        attemptId:h.attemptId,
+        details:h.details||[]
+      }));
+    }catch(error){
+      attempts=[];
+      toast(error.message);
+    }
+    try{
+      const response=await requestApi("/api/ai/review/wrong-questions");
+      wrongQuestionsLoadError="";
+      const today=new Date(); today.setHours(0,0,0,0);
+      wrongList=(response.data||[]).map(item=>{
+        const submittedAt=item.submittedAt?new Date(item.submittedAt):new Date();
+        const submittedDay=new Date(submittedAt); submittedDay.setHours(0,0,0,0);
+        return {
+          id:item.sourceAttemptAnswerId,
+          sourceAttemptAnswerId:item.sourceAttemptAnswerId,
+          attemptId:item.attemptId,
+          quizTestId:item.quizTestId,
+          questionSetId:item.questionSetId,
+          questionId:item.questionId,
+          topic:item.quizTitle||item.questionSetTitle||"Bài kiểm tra",
+          submittedAt,
+          daysAgo:Math.max(0,Math.floor((today-submittedDay)/86400000)),
+          questionContent:item.questionContent,
+          yourAnswer:item.yourAnswer,
+          correctAnswer:item.correctAnswer,
+          explanation:item.explanation,
+          referenceExcerpt:item.referenceExcerpt,
+          options:item.options||[]
+        };
+      });
+    }catch(error){
+      wrongList=[];
+      wrongQuestionsLoadError=error.message||"Không thể tải danh sách câu trả lời sai.";
+      toast(error.message);
+    }
+    await refreshResumeReviewButton();
+    renderRecent(); renderWrong(); renderHist();
+  }
+  function updSum(){const s=savedSets.find(x=>x.id==$("prSet").value);$("sumQ").textContent=(s?s.qs.length:0)+" câu hỏi";$("sumT").textContent=dur+" phút";}
+  $("prSet").addEventListener("change",updSum);
+  $("prDur").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;dur=+b.dataset.m;document.querySelectorAll("#prDur .chip").forEach(c=>c.classList.toggle("on",c===b));updSum();});
+  $("prAll").addEventListener("click",()=>setTab("prTabs","pr-","hist"));
+
+  const dayLbl=d=>{const t=new Date();return d.toDateString()===t.toDateString()?"Hôm nay":pad(d.getDate())+"/"+pad(d.getMonth()+1);};
+  const pt=a=>Math.round(a.ok/a.total*100)/10;
+  function renderRecent(){
+    const l=[...attempts].sort((a,b)=>b.date-a.date).slice(0,4);
+    $("prRecent").innerHTML=l.length?l.map(a=>`<div class="act"><div class="sc ${scoreCls(pt(a))}">${pt(a).toFixed(1)}</div><div><b>${esc(a.name)}</b><small>${a.ok}/${a.total} câu đúng</small></div><span>${dayLbl(a.date)}</span></div>`).join(""):'<div class="empty-r">Chưa có bài làm nào.</div>';
+  }
+
+  function renderWrong(){
+    $("wrongCnt").textContent = wrongList.length;
+    const topics = [...new Set(wrongList.map(w => w.topic))];
+    const curFilter = $("wFilter").value;
+    $("wFilter").innerHTML = '<option value="all">Tất cả bài kiểm tra</option>' +
+      topics.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join("");
+    if(topics.includes(curFilter)) $("wFilter").value = curFilter;
+
+    const filter = $("wFilter").value, sort = $("wSort").value;
+    let list = wrongList.filter(w => filter === "all" || w.topic === filter);
+    list.sort((a,b) => sort === "old" ? b.daysAgo - a.daysAgo : a.daysAgo - b.daysAgo);
+
+    const uniqueQuestionCount = new Set(list.map(w => w.questionId)).size;
+    $("wBtnTxt").textContent = `Ôn tập ${uniqueQuestionCount} câu`;
+    $("wReviewAll").disabled = !list.length;
+
+    $("wrongGrid").innerHTML = list.length ? list.map(w => {
+      const timeTxt = w.daysAgo === 0 ? "Hôm nay" : w.daysAgo + " ngày trước";
+      return `
+      <article class="w-card" data-id="${w.id}">
+        <div class="w-head">
+          <span class="w-tag">CÂU SAI · ${esc(w.topic)}</span>
+          <span class="w-time">${timeTxt}</span>
+        </div>
+        <div class="w-q">${esc(w.questionContent||"Câu hỏi không khả dụng")}</div>
+        <div class="w-ans"><b>Câu trả lời của bạn:</b> ${esc(w.yourAnswer||"Bỏ trống")}</div>
+        <div class="w-ans"><b>Đáp án đúng:</b> ${esc(w.correctAnswer||"Không có dữ liệu")}</div>
+        <div class="w-act">
+          <button class="btn-outline w-retry" type="button">
+            ${ICO_R} Làm lại câu này
+          </button>
+        </div>
+      </article>`;
+    }).join("") : wrongQuestionsLoadError
+      ? `<div class="empty">${esc(wrongQuestionsLoadError)}<br><button class="btn-outline" id="wRetryLoad" type="button" style="margin-top:12px">Thử tải lại</button></div>`
+      : '<div class="empty">Tuyệt vời! Bạn không còn câu trả lời sai nào trong mục này.</div>';
+  }
+
+  async function refreshResumeReviewButton(){
+    const button=$("wResume"), sessionId=sessionStorage.getItem(ACTIVE_REVIEW_STORAGE_KEY);
+    if(!sessionId){button.hidden=true;return;}
+    button.hidden=false;
+    button.disabled=true;
+    button.textContent="Đang kiểm tra phiên ôn tập...";
+    try{
+      const response=await requestApi("/api/ai/review/sessions/"+encodeURIComponent(sessionId));
+      const session=response.data;
+      if(!session || session.sessionStatus==="COMPLETED"){
+        sessionStorage.removeItem(ACTIVE_REVIEW_STORAGE_KEY);
+        button.hidden=true;
+        return;
+      }
+      button.textContent=`Tiếp tục ôn tập (${session.masteredCount||0}/${session.totalItems||0})`;
+    }catch(error){
+      if(error.status===403 || error.status===404){
+        sessionStorage.removeItem(ACTIVE_REVIEW_STORAGE_KEY);
+        button.hidden=true;
+      }else{
+        button.textContent="Tiếp tục phiên ôn tập";
+      }
+    }finally{
+      button.disabled=false;
+    }
+  }
+
+  function nextPendingReviewIndex(fromIndex){
+    if(!reviewRun || !reviewRun.items.length) return -1;
+    for(let step=1;step<reviewRun.items.length;step++){
+      const index=(fromIndex+step)%reviewRun.items.length;
+      if(reviewRun.items[index].reviewStatus!=="MASTERED") return index;
+    }
+    return -1;
+  }
+
+  function openReviewSession(session,title){
+    if(!session || !Array.isArray(session.items) || !session.items.length){
+      throw new Error("Phiên ôn tập không còn câu hỏi cần làm.");
+    }
+    reviewRun={
+      sessionId:session.reviewSessionId,
+      title:title||"Ôn tập câu trả lời sai",
+      sessionStatus:session.sessionStatus,
+      items:session.items,
+      masteredCount:session.masteredCount||0,
+      index:Math.max(0,session.items.findIndex(item=>item.reviewStatus!=="MASTERED")),
+      selectedOptionId:null,
+      result:null,
+      submitting:false
+    };
+    run={mode:"review"};
+    sessionStorage.setItem(ACTIVE_REVIEW_STORAGE_KEY,String(session.reviewSessionId));
+    const resumeButton=$("wResume");
+    resumeButton.hidden=false;
+    resumeButton.disabled=false;
+    resumeButton.textContent=`Tiếp tục ôn tập (${reviewRun.masteredCount}/${reviewRun.items.length})`;
+    qo.classList.add("open"); document.body.classList.add("modal-open");
+    drawReviewQuestion();
+  }
+
+  function drawReviewQuestion(){
+    if(!reviewRun) return;
+    const total=reviewRun.items.length;
+    const mastered=reviewRun.items.filter(item=>item.reviewStatus==="MASTERED").length;
+    reviewRun.masteredCount=mastered;
+    if(reviewRun.sessionStatus==="COMPLETED" || mastered===total){
+      reviewRun.sessionStatus="COMPLETED";
+      sessionStorage.removeItem(ACTIVE_REVIEW_STORAGE_KEY);
+      $("wResume").hidden=true;
+      qb.innerHTML=`<div class="review-done"><div class="done-icon">✓</div><h3>Bạn đã nắm vững các câu sai</h3><p>Đã hoàn thành ${total} câu ôn tập. Tiến độ đã được lưu.</p></div>
+        <div class="qnav" style="justify-content:flex-end"><button class="btn-submit" id="reviewClose" type="button">Đóng</button></div>`;
+      return;
+    }
+
+    const item=reviewRun.items[reviewRun.index];
+    const options=[...(item.options||[])].sort((a,b)=>(a.displayOrder||0)-(b.displayOrder||0));
+    const result=reviewRun.result;
+    const nextIndex=nextPendingReviewIndex(reviewRun.index);
+    const feedback=result?`<div class="review-feedback ${result.isCorrect?"correct":"incorrect"}" role="status" aria-live="polite">
+      <b>${result.isCorrect?"Chính xác!":"Chưa chính xác, hãy ghi nhớ đáp án đúng."}</b>
+      <div>Đáp án đúng: <strong>${esc(result.correctAnswer||item.correctAnswer||"Chưa có đáp án")}</strong></div>
+      ${result.explanation||item.explanation?`<div class="review-explanation">${esc(result.explanation||item.explanation)}</div>`:""}
+      ${result.referenceExcerpt||item.referenceExcerpt?`<div class="review-explanation"><b>Nguồn:</b> ${esc(result.referenceExcerpt||item.referenceExcerpt)}</div>`:""}
+    </div>`:"";
+    let actions="";
+    if(!result){
+      actions=`<button class="btn-cancel" id="reviewExit" type="button" ${reviewRun.submitting?"disabled":""}>Lưu tiến độ &amp; thoát</button>
+        <button class="btn-submit" id="reviewSubmit" type="button" ${reviewRun.selectedOptionId==null||reviewRun.submitting?"disabled":""}>${reviewRun.submitting?"Đang kiểm tra...":"Kiểm tra đáp án"}</button>`;
+    }else if(!result.isCorrect){
+      actions=`<button class="btn-cancel" id="reviewExit" type="button" ${reviewRun.submitting?"disabled":""}>Lưu tiến độ &amp; thoát</button>
+        ${nextIndex>=0?'<button class="btn-outline" id="reviewNext" type="button">Câu sai tiếp theo</button>':''}
+        <button class="btn-submit" id="reviewRetry" type="button">Thử lại câu này</button>`;
+    }else{
+      actions=`<button class="btn-cancel" id="reviewExit" type="button" ${reviewRun.submitting?"disabled":""}>Lưu tiến độ &amp; thoát</button>
+        <button class="btn-submit" id="reviewNext" type="button">${nextIndex>=0?"Câu tiếp theo":"Hoàn thành"}</button>`;
+    }
+
+    qb.innerHTML=`<div class="qbar"><h2>${esc(reviewRun.title)}</h2><button class="btn-cancel" id="reviewExitTop" type="button" aria-label="Lưu tiến độ và đóng" ${reviewRun.submitting?"disabled":""}>Đóng</button></div>
+      <div class="review-progress-label"><span>Câu ${reviewRun.index+1}/${total}</span><span>Đã nắm vững ${mastered}/${total}</span></div>
+      <div class="prog"><div style="width:${total?mastered/total*100:0}%"></div></div>
+      ${item.yourPreviousAnswer?`<div class="review-source"><b>Trả lời trước đây:</b> ${esc(item.yourPreviousAnswer)}</div>`:""}
+      <div class="q-t">${esc(item.questionContent||"Câu hỏi không khả dụng")}</div>
+      <div class="ops">${options.map(option=>{
+        const selected=String(reviewRun.selectedOptionId)===String(option.id);
+        const className=["op","pick","review-choice",selected?"sel":"",result&&option.isCorrect?"correct-answer":"",result&&selected&&!result.isCorrect?"wrong-answer":""].filter(Boolean).join(" ");
+        return `<div class="${className}" role="radio" aria-checked="${selected}" tabindex="${result?"-1":"0"}" data-review-option="${option.id}"><i>${esc(option.optionLabel||"•")}</i>${esc(option.content||"")}${result&&option.isCorrect?"<em>✓</em>":result&&selected?"<em>✗</em>":""}</div>`;
+      }).join("")}</div>
+      ${feedback}<div class="qnav">${actions}</div>`;
+  }
+
+  async function startWrongPractice(items,title){
+    if(!items || !items.length) return toast("Không có câu sai để ôn tập.");
+    const questionIds=[...new Set(items.map(item=>item.questionId).filter(Boolean))];
+    if(!questionIds.length) return toast("Không tìm thấy câu hỏi cần ôn tập.");
+    const attemptIds=new Set(items.map(item=>item.attemptId).filter(Boolean));
+    const quizTestIds=new Set(items.map(item=>item.quizTestId).filter(Boolean));
+    const request={questionIds};
+    if(attemptIds.size===1) request.attemptId=[...attemptIds][0];
+    else if(quizTestIds.size===1) request.quizTestId=[...quizTestIds][0];
+    else {
+      const questionSetIds=new Set(items.map(item=>item.questionSetId).filter(Boolean));
+      if(questionSetIds.size===1) request.questionSetId=[...questionSetIds][0];
+    }
+    const button=$("wReviewAll");
+    button.disabled=true;
+    try{
+      const response=await requestApi("/api/ai/review/sessions",{
+        method:"POST",
+        body:JSON.stringify(request)
+      });
+      openReviewSession(response.data,title);
+      await refreshResumeReviewButton();
+    }catch(error){toast(error.message);}
+    finally{button.disabled=false;renderWrong();}
+  }
+
+  async function startAttemptReview(attemptId,title){
+    const button=$("wReviewAll");
+    button.disabled=true;
+    try{
+      const response=await requestApi("/api/ai/review/sessions",{
+        method:"POST",
+        body:JSON.stringify({attemptId})
+      });
+      openReviewSession(response.data,title||"Ôn tập câu trả lời sai");
+      await refreshResumeReviewButton();
+    }catch(error){toast(error.message);}
+    finally{button.disabled=false;}
+  }
+
+  async function resumeReviewSession(){
+    const sessionId=sessionStorage.getItem(ACTIVE_REVIEW_STORAGE_KEY);
+    if(!sessionId) return refreshResumeReviewButton();
+    const button=$("wResume"); button.disabled=true; button.textContent="Đang mở phiên ôn tập...";
+    try{
+      const response=await requestApi("/api/ai/review/sessions/"+encodeURIComponent(sessionId));
+      openReviewSession(response.data,"Tiếp tục ôn tập câu trả lời sai");
+    }catch(error){
+      if(error.status===403 || error.status===404){
+        sessionStorage.removeItem(ACTIVE_REVIEW_STORAGE_KEY);
+        button.hidden=true;
+      }
+      toast(error.message);
+    }finally{button.disabled=false;}
+  }
+
+  async function submitReviewAnswer(){
+    if(!reviewRun || reviewRun.selectedOptionId==null || reviewRun.submitting) return;
+    const item=reviewRun.items[reviewRun.index];
+    reviewRun.submitting=true; drawReviewQuestion();
+    try{
+      const response=await requestApi(`/api/ai/review/sessions/${reviewRun.sessionId}/items/${item.reviewSessionItemId}/answer`,{
+        method:"POST",
+        body:JSON.stringify({selectedOptionId:reviewRun.selectedOptionId})
+      });
+      const result=response.data;
+      item.reviewStatus=result.reviewStatus;
+      item.lastIsCorrect=result.isCorrect;
+      reviewRun.result=result;
+      reviewRun.sessionStatus=result.sessionStatus;
+      reviewRun.submitting=false;
+      if(result.sessionStatus==="COMPLETED"){
+        sessionStorage.removeItem(ACTIVE_REVIEW_STORAGE_KEY);
+        $("wResume").hidden=true;
+      }else{
+        $("wResume").hidden=false;
+        $("wResume").textContent=`Tiếp tục ôn tập (${reviewRun.items.filter(x=>x.reviewStatus==="MASTERED").length}/${reviewRun.items.length})`;
+      }
+      drawReviewQuestion();
+    }catch(error){
+      reviewRun.submitting=false;
+      toast(error.message);
+      drawReviewQuestion();
+    }
+  }
+
+  function advanceReviewSession(){
+    if(!reviewRun) return;
+    if(reviewRun.sessionStatus==="COMPLETED") return drawReviewQuestion();
+    const nextIndex=nextPendingReviewIndex(reviewRun.index);
+    if(nextIndex<0){
+      if(reviewRun.items[reviewRun.index].reviewStatus==="MASTERED") return drawReviewQuestion();
+      reviewRun.result=null;
+      reviewRun.selectedOptionId=null;
+    }else{
+      reviewRun.index=nextIndex;
+      reviewRun.result=null;
+      reviewRun.selectedOptionId=null;
+    }
+    drawReviewQuestion();
+  }
+
+  $("wFilter").addEventListener("change", renderWrong);
+  $("wSort").addEventListener("change", renderWrong);
+
+  $("wrongGrid").addEventListener("click", e => {
+    if(e.target.closest("#wRetryLoad")){refreshPractice();return;}
+    const btn = e.target.closest(".w-retry");
+    if(!btn) return;
+    const w = wrongList.find(x => x.id == btn.closest(".w-card").dataset.id);
+    if(w) startWrongPractice([w], "Ôn lại câu sai · " + w.topic);
+  });
+
+  $("wReviewAll").addEventListener("click", async () => {
+    const filter = $("wFilter").value;
+    const list = wrongList.filter(w => filter === "all" || w.topic === filter);
+    await startWrongPractice(list, filter === "all" ? "Ôn tập toàn bộ câu sai" : "Ôn câu sai · " + filter);
+  });
+  $("wResume").addEventListener("click", resumeReviewSession);
+
+  function renderHist(){
+    const m=$("hSort").value, l=[...attempts].sort((a,b)=>m==="old"?a.date-b.date:m==="hi"?pt(b)-pt(a):m==="lo"?pt(a)-pt(b):b.date-a.date);
+    $("hCnt").textContent=attempts.length+" lần làm bài đã được ghi nhận";
+    $("hBody").innerHTML=l.map(a=>`<tr><td>${esc(a.name)}</td><td>${fmtDate(a.date)}</td><td>${a.time}</td><td>${a.ok}/${a.total}</td><td><span class="sc ${scoreCls(pt(a))}" style="width:auto;height:auto;display:inline-block;padding:6px 10px;border-radius:8px;font-size:12px">${pt(a).toFixed(1)}</span></td><td><button class="eye" data-n="${attempts.indexOf(a)}" aria-label="Xem chi tiết"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></td></tr>`).join("")||'<tr><td colspan="6" style="text-align:center">Chưa có lịch sử làm bài.</td></tr>';
+  }
+  $("hSort").addEventListener("change",renderHist);
+  $("hBody").addEventListener("click",async e=>{
+    const b=e.target.closest(".eye");if(!b)return;
+    const a=attempts[+b.dataset.n];
+    if(!a || !a.attemptId) return toast("Không tìm thấy phiên làm bài.");
+    try{
+      const response=await requestApi("/api/ai/quizzes/attempts/"+a.attemptId);
+      showBackendResult({
+        name:response.data.quizTitle,
+        ok:response.data.correctCount||0,
+        total:(response.data.correctCount||0)+(response.data.incorrectCount||0)+(response.data.unansweredCount||0),
+        details:response.data.details||[],
+        attemptId:response.data.attemptId
+      });
+    }catch(error){toast(error.message);}
+  });
+
+  /* ----- Làm bài ----- */
+  const qo=$("quizOv"), qb=$("quizBox"); let run=null, reviewRun=null;
+  $("prStart").addEventListener("click",async ()=>{
+    const s=savedSets.find(x=>x.id==$("prSet").value);
+    if(!s) return toast("Hãy lưu một bộ câu hỏi trước khi tự luyện");
+    const btn=$("prStart"); btn.disabled=true; btn.textContent="Đang khởi tạo bài kiểm tra...";
+    try{
+      const response=await requestApi("/api/ai/quizzes/start",{
+        method:"POST",
+        body:JSON.stringify({
+          questionSetId:s.id,
+          title:s.name,
+          durationMinutes:dur,
+          shuffleQuestions:true,
+          shuffleOptions:true
+        })
+      });
+      const data=response.data;
+      if(!data || !Array.isArray(data.questions) || !data.questions.length){
+        throw new Error("AI không thể khởi tạo bài kiểm tra.");
+      }
+      run={mode:"quiz",set:s,sessionId:data.sessionId,qs:data.questions,ans:{},i:0,left:dur*60,start:Date.now()};
+      qo.classList.add("open"); document.body.classList.add("modal-open"); drawQ();
+      run.tm=setInterval(()=>{run.left--;const t=$("qt");if(t)t.textContent=pad(Math.floor(run.left/60))+":"+pad(run.left%60);if(run.left<=0)finish(true);},1000);
+    }catch(error){toast(error.message);}
+    finally{btn.disabled=false;btn.textContent="Bắt đầu làm bài →";}
+  });
+  function drawQ(){
+    const q=run.qs[run.i],d=qOf(q),n=run.qs.length;
+    qb.innerHTML=`<div class="qbar"><h2>${esc(run.set.name)}</h2><span class="timer" id="qt">${pad(Math.floor(run.left/60))}:${pad(run.left%60)}</span></div>
+      <div class="prog"><div style="width:${(run.i+1)/n*100}%"></div></div>
+      <div class="q-h"><b>CÂU ${run.i+1}/${n}</b></div><div class="q-t">${esc(d[1])}</div>
+      ${d[2].map((o,k)=>`<div class="op pick ${run.ans[run.i]===k?"sel":""}" data-k="${k}"><i>${d[0]==="tf"?(k?"S":"Đ"):LET[k]}</i>${esc(o)}</div>`).join("")}
+      <div class="qnav"><button class="btn-cancel" id="qPrev" ${run.i?"":"disabled"}>← Câu trước</button>
+      ${run.i<n-1?'<button class="btn-submit" id="qNext">Câu tiếp →</button>':'<button class="btn-submit" id="qDone">Nộp bài</button>'}</div>
+      <div style="text-align:center;margin-top:12px"><button class="link" id="qExit" style="margin:0;color:#8992a8">Thoát (không lưu)</button></div>`;
+  }
+  qb.addEventListener("click",e=>{
+    if(e.target.id==="qClose"){ closeQuiz(); return; }
+    if(e.target.id==="reviewResultWrong"){
+      const attemptId=Number(e.target.dataset.attemptId);
+      startAttemptReview(attemptId,"Ôn lại câu sai trong bài kiểm tra");
+      return;
+    }
+    if(e.target.id==="reviewClose"){closeQuiz();return;}
+    if(!run) return;
+    if(run.mode==="review"){
+      if(e.target.id==="reviewExit"||e.target.id==="reviewExitTop"){
+        closeQuiz();
+        toast("Tiến độ ôn tập đã được lưu.");
+        return;
+      }
+      if(e.target.id==="reviewSubmit"){submitReviewAnswer();return;}
+      if(e.target.id==="reviewRetry"){
+        reviewRun.result=null;
+        reviewRun.selectedOptionId=null;
+        drawReviewQuestion();
+        return;
+      }
+      if(e.target.id==="reviewNext"){advanceReviewSession();return;}
+      const reviewOption=e.target.closest("[data-review-option]");
+      if(reviewOption&&!reviewRun.result&&!reviewRun.submitting){
+        reviewRun.selectedOptionId=Number(reviewOption.dataset.reviewOption);
+        drawReviewQuestion();
+      }
+      return;
+    }
+    const p=e.target.closest(".pick"); if(p){run.ans[run.i]=+p.dataset.k;drawQ();return;}
+    if(e.target.id==="qPrev"){run.i--;drawQ();} else if(e.target.id==="qNext"){run.i++;drawQ();}
+    else if(e.target.id==="qDone"){const un=run.qs.length-Object.keys(run.ans).length;if(!un||confirm("Còn "+un+" câu chưa trả lời. Nộp bài?"))finish(false);}
+    else if(e.target.id==="qExit"){if(confirm("Thoát và bỏ bài làm này?"))closeQuiz();}
+  });
+  qb.addEventListener("keydown",e=>{
+    if((e.key==="Enter"||e.key===" ")&&e.target.matches("[data-review-option]")){
+      e.preventDefault();
+      e.target.click();
+    }
+  });
+  function closeQuiz(){if(run)clearInterval(run.tm);run=null;reviewRun=null;qo.classList.remove("open");document.body.classList.remove("modal-open");}
+  async function finish(auto){
+    clearInterval(run.tm);
+    const answers=run.qs.map((q,i)=>{
+      const selectedIndex=run.ans[i];
+      const option=selectedIndex!==undefined && q.options ? q.options[selectedIndex] : null;
+      return {
+        quizTestQuestionId:q.quizTestQuestionId,
+        selectedOptionId:option?option.optionId:null,
+        answerText:null
+      };
+    });
+    try{
+      const response=await requestApi("/api/ai/quizzes/attempts/"+run.sessionId+"/submit",{
+        method:"POST",
+        body:JSON.stringify({answers})
+      });
+      const result=response.data;
+      const el=Math.max(0,Math.round((Date.now()-run.start)/1000));
+      const a={
+        name:result.quizTitle||run.set.name,
+        date:new Date(),
+        time:pad(Math.floor(el/60))+":"+pad(el%60),
+        ok:result.correctCount||0,
+        total:(result.correctCount||0)+(result.incorrectCount||0)+(result.unansweredCount||0),
+        details:result.details||[],
+        attemptId:result.attemptId
+      };
+      await refreshPractice();
+      run=null;
+      if(auto)toast("Hết giờ, hệ thống đã tự nộp bài");
+      showBackendResult(a);
+    }catch(error){
+      toast(error.message);
+      closeQuiz();
+    }
+  }
+  function showBackendResult(a){
+    qo.classList.add("open"); document.body.classList.add("modal-open");
+    const score=a.total?Math.round(a.ok/a.total*100)/10:0;
+    const wrongCount=(a.details||[]).filter(detail=>!detail.isCorrect).length;
+    const reviewAction=a.attemptId&&wrongCount?`<button class="btn-outline" id="reviewResultWrong" data-attempt-id="${a.attemptId}" type="button">Ôn lại ${wrongCount} câu sai</button>`:"";
+    qb.innerHTML=`<div class="qbar"><h2>Kết quả: ${esc(a.name)}</h2></div><div class="big">${score.toFixed(1)}</div><div class="res-s">${a.ok}/${a.total} câu đúng</div>
+      ${(a.details||[]).map((d,i)=>`<div class="q" style="margin:0 0 10px"><div class="q-t"><b>Câu ${i+1}.</b> ${esc(d.questionContent)}</div>
+      <div class="ops"><div class="op ${d.isCorrect?"ok":"bad"}">${esc(d.selectedOptionText||"Chưa chọn đáp án")}${d.isCorrect?"<em>✓</em>":""}</div></div>
+      <details><summary>Giải thích &amp; đáp án đúng</summary><p style="margin-top:6px"><b>Đáp án:</b> ${esc(d.correctAnswerText||"")}<br>${esc(d.explanation||"Không có giải thích.")}<br><b>Nguồn:</b> ${esc(d.referenceExcerpt||"Không có")}</p></details></div>`).join("")}
+      <div class="qnav" style="justify-content:space-between">${reviewAction}<button class="btn-submit" id="qClose">Đóng</button></div>`;
+  }
+  function showResult(a){
+    qo.classList.add("open"); document.body.classList.add("modal-open");
+    qb.innerHTML=`<div class="qbar"><h2>Kết quả: ${esc(a.name)}</h2></div><div class="big">${pt(a).toFixed(1)}</div><div class="res-s">${a.ok}/${a.total} câu đúng · ${a.time}</div>
+      ${a.review.qs.map((q,i)=>{const d=qOf(q),u=a.review.ans[i];return `<div class="q" style="margin:0 0 10px"><div class="q-t"><b>Câu ${i+1}.</b> ${esc(d[1])}</div>
+      <div class="ops">${d[2].map((o,k)=>`<div class="op ${k===d[3]?"ok":u===k?"bad":""}"><i>${d[0]==="tf"?(k?"S":"Đ"):LET[k]}</i>${esc(o)}${k===d[3]?"<em>✓</em>":u===k?"<em style='color:#dc2626'>✗</em>":""}</div>`).join("")}</div>
+      <details><summary>Giải thích${u===undefined?" · Chưa trả lời":""}</summary><p style="margin-top:6px">${esc(d[4])}</p></details></div>`;}).join("")}
+      <div class="qnav" style="justify-content:flex-end"><button class="btn-submit" id="qClose">Đóng</button></div>`;
+  }
+
+  window.dispatchEvent(new CustomEvent("smartedu:student-ready", {detail: {request, requestApi}}));
+  ready=true; onPage((location.hash||"").replace("#",""));
+});
+</script>
+<script src="schedule.js"></script>
+</body>
+</html>
