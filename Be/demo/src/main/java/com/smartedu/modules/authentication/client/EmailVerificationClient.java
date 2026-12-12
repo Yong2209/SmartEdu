@@ -20,6 +20,8 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class EmailVerificationClient {
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(EmailVerificationClient.class);
+    private static final com.fasterxml.jackson.databind.ObjectMapper JSON = new com.fasterxml.jackson.databind.ObjectMapper();
 
     @Value("${SMARTEDU_SCRIPT_URL:}")
     private String scriptUrl = "";
@@ -32,6 +34,7 @@ public class EmailVerificationClient {
     private static RestClient createScriptClient() {
         // ContentService redirects POST to a one-time GET on script.googleusercontent.com.
         var http = HttpClient.newBuilder()
+                .version(HttpClient.Version.HTTP_1_1)
                 .connectTimeout(java.time.Duration.ofSeconds(8))
                 .followRedirects(HttpClient.Redirect.NORMAL).build();
         var factory = new JdkClientHttpRequestFactory(http);
@@ -91,15 +94,20 @@ public class EmailVerificationClient {
                 throw new MailPreparationException("Incomplete Apps Script configuration.");
             }
             try {
+                byte[] payload = JSON.writeValueAsBytes(Map.of("secret", scriptSecret, "to", recipient,
+                        "code", otp, "action", action, "minutes", expirationMinutes));
                 String result = script.post().uri(scriptUrl)
                         .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-                        .body(Map.of("secret", scriptSecret, "to", recipient, "code", otp,
-                                "action", action, "minutes", expirationMinutes))
+                        .contentLength(payload.length)
+                        .body(payload)
                         .retrieve().body(String.class);
                 if (!"SMARTEDU_OK".equals(result)) {
+                    LOG.warn("OTP delivery: {}", "REJECTED".equals(result) ? "rejected" : "unexpected reply");
                     throw new MailSendException("OTP delivery was not confirmed.");
                 }
-            } catch (RestClientException ex) {
+            } catch (RestClientException | com.fasterxml.jackson.core.JsonProcessingException ex) {
+                LOG.warn("OTP transport failure: {}", ex instanceof org.springframework.web.client.RestClientResponseException response
+                        ? response.getStatusCode().value() : ex.getClass().getSimpleName());
                 throw new MailSendException("Could not send OTP through Apps Script.");
             }
             return;
