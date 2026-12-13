@@ -143,9 +143,10 @@ public class ScheduleGenerationService {
                 )
                 .toList();
 
+        final int optionLimit = 20;
         int maxOptions = request.maxOptions() == null
-                ? 5
-                : Math.max(1, Math.min(request.maxOptions(), 20));
+                ? optionLimit
+                : Math.max(1, Math.min(request.maxOptions(), optionLimit));
 
         int generationNo = generationRepository
                 .findTopByRegistrationPlanIdOrderByGenerationNoDesc(plan.getId())

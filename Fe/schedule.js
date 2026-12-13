@@ -1,5 +1,6 @@
 window.addEventListener("smartedu:student-ready", ({ detail: { request, requestApi } }) => {
   const $ = (id) => document.getElementById(id);
+  const MAX_OPTIONS = 20;
   const days = ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"];
   const colors = ["ev-blue", "ev-purple", "ev-green", "ev-teal", "ev-amber", "ev-pink"];
   let semesters = [];
@@ -1043,7 +1044,7 @@ window.addEventListener("smartedu:student-ready", ({ detail: { request, requestA
       + `<b>PB27 · Điều kiện tiên quyết:</b> Không kiểm tra với dữ liệu nhập tay; lớp học phần không nằm trong danh mục Backend.`;
     if (!valid.length) throw new Error("Không tìm thấy tổ hợp hợp lệ. Kiểm tra lớp bị trùng và khoảng tín chỉ.");
     valid.sort((a, b) => manualScheduleScore(b.sections).score - manualScheduleScore(a.sections).score);
-    return { totalCandidates: all.length, conflictRejected, creditRejected, valid: valid.slice(0, 10) };
+    return { totalCandidates: all.length, conflictRejected, creditRejected, feasibleCandidates: valid.length, valid: valid.slice(0, MAX_OPTIONS) };
   }
 
   async function createManualSchedule(button) {
@@ -1058,7 +1059,7 @@ window.addEventListener("smartedu:student-ready", ({ detail: { request, requestA
       weeklySchedule = manualWeeklySchedule(options[0]);
       scheduleRange = null;
       activeScheduleSemesterId = null;
-      $("optHeadSummary").textContent = `${result.totalCandidates} tổ hợp · ${result.conflictRejected} có xung đột · ${result.creditRejected} sai giới hạn tín chỉ · ${options.length} hợp lệ`;
+      $("optHeadSummary").textContent = `${result.totalCandidates} tổ hợp · ${result.conflictRejected} có xung đột · ${result.creditRejected} sai giới hạn tín chỉ · ${result.feasibleCandidates} hợp lệ · Hiển thị ${options.length} phương án`;
       setStatus("Đã tạo phương án từ dữ liệu nhập tay", `${result.totalCandidates} tổ hợp đã xét · ${result.conflictRejected} tổ hợp trùng giờ · ${result.creditRejected} tổ hợp không đạt tín chỉ.`, false);
       weekIndex = 0;
       setStep(3);
@@ -1148,9 +1149,9 @@ window.addEventListener("smartedu:student-ready", ({ detail: { request, requestA
         + `<b>PB28 · Giới hạn tín chỉ:</b> ${credits.validCount}/${credits.totalChecked} tổ hợp đạt.`
         + (creditExamples.length ? `<ul>${creditExamples.map(line => `<li>${esc(line)}</li>`).join("")}</ul>` : " Tất cả tổ hợp đạt giới hạn.");
       const generated = await api("/api/schedules/generate", {
-        method: "POST", body: JSON.stringify({ registrationPlanId: planId, maxOptions: 20 })
+        method: "POST", body: JSON.stringify({ registrationPlanId: planId, maxOptions: MAX_OPTIONS })
       });
-      options = Array.isArray(generated.options) ? generated.options : [];
+      options = Array.isArray(generated.options) ? generated.options.slice(0, MAX_OPTIONS) : [];
       activeOptionId = options.length ? options[0].optionId : null;
       if (!options.length) {
         setStatus("Không có phương án hợp lệ", `Đã xét ${generated.totalCandidates} tổ hợp; không có tổ hợp nào cùng thỏa thời khóa biểu, điều kiện và giới hạn tín chỉ.`, true);
@@ -1158,7 +1159,7 @@ window.addEventListener("smartedu:student-ready", ({ detail: { request, requestA
       }
       setStatus("Đã tạo phương án thời khóa biểu",
         `${generated.totalCandidates} tổ hợp đã xét · ${generated.feasibleCandidates} tổ hợp hợp lệ · ${options.length} phương án được xếp hạng.`);
-      $("optHeadSummary").textContent = `${generated.totalCandidates} tổ hợp · ${generated.totalCandidates - generated.feasibleCandidates} bị loại · ${generated.feasibleCandidates} hợp lệ`;
+      $("optHeadSummary").textContent = `${generated.totalCandidates} tổ hợp · ${generated.totalCandidates - generated.feasibleCandidates} bị loại · ${generated.feasibleCandidates} hợp lệ · Hiển thị ${options.length} phương án`;
       weekIndex = 0;
       setStep(3);
       await loadWeekly(activeOptionId);
