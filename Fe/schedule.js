@@ -795,8 +795,8 @@ window.addEventListener("smartedu:student-ready", ({ detail: { request, requestA
         $("minCr").value = credit.minCredits;
         $("maxCr").value = credit.maxCredits;
       } else {
-        $("minCr").value = "";
-        $("maxCr").value = "";
+        $("minCr").value = $("minCr").min;
+        $("maxCr").value = $("maxCr").max;
       }
       const shiftButton = document.querySelector(`#shiftSeg button[data-sh="${String(pref.preferredShift || "any").toLowerCase()}"]`)
         || document.querySelector('#shiftSeg button[data-sh="any"]');
@@ -1114,6 +1114,12 @@ window.addEventListener("smartedu:student-ready", ({ detail: { request, requestA
       const ineligibleIds = new Set((prerequisiteCheck.ineligibleCourses || []).map(course => Number(course.courseId)));
       const eligibleCourseIds = requestedIds.filter(courseId => !ineligibleIds.has(Number(courseId)));
       if (!eligibleCourseIds.length) throw new Error("Không còn học phần đủ điều kiện để tạo thời khóa biểu.");
+      const eligibleCredits = selectedCourses()
+        .filter(course => !ineligibleIds.has(Number(course.courseId ?? course.id)))
+        .reduce((sum, course) => sum + Number(course.credits), 0);
+      if (eligibleCredits < Number($("minCr").value) || eligibleCredits > Number($("maxCr").value)) {
+        throw new Error(`Có ${eligibleCredits} tín chỉ đủ điều kiện. Hãy chọn học phần trong khoảng ${$("minCr").value}–${$("maxCr").value} tín chỉ.`);
+      }
       if (eligibleCourseIds.length !== requestedIds.length) {
         await api(`/api/registration/plans/${planId}/courses`, {
           method: "PUT", body: JSON.stringify({ courseIds: eligibleCourseIds })

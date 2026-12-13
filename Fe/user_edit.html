@@ -1426,6 +1426,33 @@ document.addEventListener("DOMContentLoaded", async function () {
   }
 
   const toastEl = $("toast"), toastTxt = $("toastTxt");
+  function askName(label, initial){
+    const dialog=document.createElement("dialog");
+    dialog.className="modal";
+    dialog.style.cssText="margin:auto;border:none;width:min(440px,92vw);color:inherit";
+    dialog.innerHTML=`<form method="dialog">
+      <div class="fl"><label for="nameField"></label>
+      <input id="nameField" maxlength="150" required autocomplete="off"></div>
+      <div style="display:flex;justify-content:flex-end;gap:12px;margin-top:20px">
+      <button class="btn-outline" type="button">Hủy</button>
+      <button class="btn-outline" style="background:#125bba;color:white" value="save">Lưu</button></div></form>`;
+    const field=dialog.querySelector("input");
+    dialog.querySelector("label").textContent=label;
+    dialog.setAttribute("aria-label",label);
+    field.value=initial || "";
+    field.oninput=()=>field.setCustomValidity(field.value.trim()?"":"Vui lòng nhập tên.");
+    dialog.querySelector("button").onclick=()=>dialog.close();
+    document.body.append(dialog);
+    return new Promise(resolve=>{
+      dialog.onclose=()=>{
+        dialog.remove();
+        resolve(dialog.returnValue==="save"?field.value.trim():null);
+      };
+      dialog.showModal();
+      field.select();
+    });
+  }
+
   function toast(msg){
     toastTxt.textContent = msg; toastEl.classList.add("show");
     clearTimeout(toast.t); toast.t = setTimeout(()=>toastEl.classList.remove("show"), 2800);
@@ -1611,7 +1638,7 @@ document.addEventListener("DOMContentLoaded", async function () {
     grid.innerHTML = html;
   }
 
-  grid.addEventListener("click", e=>{
+  grid.addEventListener("click", async e=>{
     if(e.target.closest("#addCard")) return openModal();
     const card = e.target.closest(".card"); if(!card) return;
     const m = materials.find(x=>x.id==card.dataset.id);
@@ -1623,7 +1650,7 @@ document.addEventListener("DOMContentLoaded", async function () {
     } else if(e.target.closest(".del")){
       if(confirm("Xóa học liệu “"+m.name+"”?")){ materials = materials.filter(x=>x!==m); render(); toast("Đã xóa học liệu"); }
     } else if(e.target.closest(".rename")){
-      const n = prompt("Tên học liệu mới:", m.name);
+      const n = await askName("Tên học liệu mới:", m.name);
       if(n && n.trim()){ m.name = n.trim(); render(); toast("Đã đổi tên học liệu"); }
     } else if(e.target.closest(".view")){
       openMaterialView(m);
@@ -1918,7 +1945,12 @@ document.addEventListener("DOMContentLoaded", async function () {
   $("aiGen").addEventListener("click",async ()=>{
     const m=materials.find(x=>x.id==$("aiSrc").value); if(!m) return toast("Vui lòng chọn học liệu đã xử lý");
     const types=[...document.querySelectorAll(".chip[data-ty].on")].map(c=>c.dataset.ty);
-    let n=Math.max(5,Math.min(20,parseInt($("aiNum").value)||10)); $("aiNum").value=n;
+    const n=$("aiNum").valueAsNumber;
+    if(!Number.isInteger(n)||n<1||n>20){
+      $("aiNum").focus();
+      toast("Hãy nhập số nguyên từ 1 đến 20 câu.");
+      return;
+    }
     const btn=$("aiGen"); btn.disabled=true; btn.textContent="AI đang tạo câu hỏi...";
     $("aiList").innerHTML='<div class="empty-r"><b>Đang phân tích học liệu...</b>Vui lòng chờ trong giây lát.</div>';
     try {
@@ -2113,7 +2145,7 @@ document.addEventListener("DOMContentLoaded", async function () {
   questionDialog.addEventListener("close",()=>{if(!questionDialog.open) questionAction=null;});
   $("aiSave").addEventListener("click",async ()=>{
     if(!cur || !cur.id) return toast("Chưa có bộ câu hỏi để lưu");
-    const name=prompt("Tên bộ câu hỏi:",cur.name); if(!name||!name.trim()) return;
+    const name=await askName("Tên bộ câu hỏi:",cur.name); if(!name||!name.trim()) return;
     $("aiSave").disabled=true;
     try{
       const response=await requestApi("/api/ai/question-sets/"+cur.id+"/save",{
@@ -2137,12 +2169,12 @@ document.addEventListener("DOMContentLoaded", async function () {
       <div class="acts"><button class="btn-outline view" type="button">Xem lại</button><button class="btn-primary s2 prac" type="button">Tự luyện</button></div></article>`;}).join(""):'<div class="empty">Chưa có bộ câu hỏi nào được lưu.</div>';
   }
   const ICO_DOC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>';
-  $("setGrid").addEventListener("click",e=>{
+  $("setGrid").addEventListener("click",async e=>{
     const card=e.target.closest(".set"); if(!card) return;
     const s=savedSets.find(x=>x.id==card.dataset.id);
     if(e.target.closest(".more-btn")){e.stopPropagation();const bx=card.querySelector(".card-more"),w=bx.classList.contains("open");document.querySelectorAll(".card-more.open").forEach(x=>x.classList.remove("open"));bx.classList.toggle("open",!w);}
     else if(e.target.closest(".rn")){
-      const n=prompt("Tên mới:",s.name);
+      const n=await askName("Tên mới:",s.name);
       if(n&&n.trim()){
         requestApi("/api/ai/question-sets/"+s.id+"/save",{method:"POST",body:JSON.stringify({title:n.trim(),description:"Bộ câu hỏi SmartEdu"})})
           .then(()=>{s.name=n.trim();renderSets();toast("Đã đổi tên bộ câu hỏi");})

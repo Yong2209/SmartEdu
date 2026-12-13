@@ -12,4 +12,4 @@ COPY --from=build /src/target/*.jar app.jar
 RUN mkdir uploads && chown 10001:10001 uploads
 USER 10001
 EXPOSE 8080
-ENTRYPOINT ["java","-jar","app.jar"]
+ENTRYPOINT ["java","-XX:TieredStopAtLevel=1","-jar","app.jar"]

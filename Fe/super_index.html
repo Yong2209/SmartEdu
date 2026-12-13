@@ -2897,24 +2897,65 @@
 
             // ================= DEMO BUTTON =================
 
-            const demoButton = document.getElementById("demoBtn");
-
-            if (demoButton) {
-                demoButton.addEventListener("click", function () {
-                    alert("Chào mừng bạn đến với bản trải nghiệm SmartEdu!");
+            // The public preview runs locally and never submits answers to a student account.
+            const preview = document.createElement("dialog");
+            preview.id = "studyPreview";
+            preview.setAttribute("aria-labelledby", "previewTitle");
+            preview.innerHTML = `
+              <style>
+                #studyPreview{position:fixed;inset:0;margin:auto;width:min(92vw,510px);max-height:88dvh;border:0;border-radius:22px;padding:26px;background:#fff;color:#132b47;text-align:left;line-height:1.55}
+                #studyPreview::backdrop{background:rgba(10,28,60,.55)}
+                #studyPreview button{font:inherit;cursor:pointer;border:1px solid #cbdcee;background:#f4f8ff;color:#16498a;border-radius:12px;padding:10px 14px;margin:5px 0}
+                #studyPreview button:hover,#studyPreview button:focus-visible{border-color:#1565c0}
+                #studyPreview [data-answer]{width:100%;text-align:left}
+                #studyPreview h2{font-size:22px;margin:12px 0}
+                #studyPreview p{margin:12px 0}
+              </style>
+              <form method="dialog"><button style="float:right" aria-label="Đóng bản trải nghiệm">×</button></form>
+              <small>SMARTEDU · BÀI MẪU</small>
+              <h2 id="previewTitle">Ôn tập không cần đăng nhập</h2>
+              <p id="demoQuestion"></p><div id="demoAnswers"></div>
+              <p role="status"></p>
+              <button id="demoNext" hidden>Câu tiếp theo</button>
+              <button id="demoLogin">Đăng nhập để tạo câu hỏi bằng AI</button>`;
+            document.body.append(preview);
+            const examples = [
+              ["Trong cơ sở dữ liệu, khóa chính có vai trò gì?", ["Sắp xếp dữ liệu theo ngày", "Xác định duy nhất từng bản ghi"], 1, "Khóa chính có giá trị duy nhất và không được để trống."],
+              ["Lệnh SQL nào dùng để truy vấn dữ liệu?", ["SELECT", "DELETE"], 0, "SELECT đọc dữ liệu từ bảng. DELETE xóa bản ghi."]
+            ];
+            let index = 0, score = 0;
+            const next = preview.querySelector("#demoNext");
+            function renderExample() {
+                const [question, answers, correct, explanation] = examples[index];
+                preview.querySelector("#demoQuestion").textContent = (index+1)+"/2 · "+question;
+                const list = preview.querySelector("#demoAnswers");
+                const feedback = preview.querySelector('[role="status"]');
+                feedback.textContent = "";
+                list.replaceChildren();
+                next.hidden = true;
+                answers.forEach((answer, i) => {
+                    const choice = document.createElement("button");
+                    choice.dataset.answer = i;
+                    choice.textContent = answer;
+                    choice.onclick = () => {
+                        for (const item of list.children) item.disabled = true;
+                        if (i === correct) score++;
+                        feedback.textContent = (i === correct ? "Chính xác! " : "Chưa đúng. ")+explanation+" Điểm "+score+"/2.";
+                        next.textContent = index === 0 ? "Câu tiếp theo" : "Làm lại";
+                        next.hidden = false;
+                        next.focus();
+                    };
+                    list.append(choice);
                 });
             }
-
-            // ================= TRY AI BUTTON =================
-
-            const tryAIButton = document.getElementById("tryAIButton");
-
-            if (tryAIButton) {
-                tryAIButton.addEventListener("click", function () {
-                    alert(
-                        "Tính năng tạo câu hỏi bằng AI sẽ được phát triển ở các trang tiếp theo."
-                    );
-                });
+            next.onclick = () => { index = 1-index; if (!index) score=0; renderExample(); };
+            preview.querySelector("#demoLogin").onclick = () => {preview.close(); openLoginModal();};
+            for (const id of ["demoBtn","tryAIButton"]) {
+                document.getElementById(id).onclick = () => {
+                    index=score=0;
+                    renderExample();
+                    preview.showModal();
+                };
             }
 
             // ================= LOGIN FORM =================
