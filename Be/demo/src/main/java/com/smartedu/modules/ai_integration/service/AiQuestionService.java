@@ -140,7 +140,7 @@ public class AiQuestionService {
         try {
             if (aiApiKey == null || aiApiKey.isBlank()) {
                 throw new BusinessException(
-                        "Chưa cấu hình khóa API Gemini. Vui lòng đặt SMARTEDU_AI_API_KEY trước khi sử dụng AI.",
+                        "Dịch vụ tạo câu hỏi chưa sẵn sàng. Vui lòng liên hệ quản trị viên.",
                         HttpStatus.SERVICE_UNAVAILABLE);
             }
 
@@ -174,7 +174,7 @@ public class AiQuestionService {
             throw new BusinessException(msg, HttpStatus.GATEWAY_TIMEOUT);
         } catch (Exception e) {
             long elapsed = System.currentTimeMillis() - startMs;
-            String msg = "Không thể tạo câu hỏi từ AI: " + e.getMessage();
+            String msg = "Chưa thể tạo câu hỏi. Vui lòng thử lại sau ít phút.";
             inNewTransaction(() -> {
                 markGenerationFailed(user, prepared.requestId(), msg, elapsed, "AI_API_ERROR");
                 return null;
@@ -331,7 +331,7 @@ public class AiQuestionService {
         try {
             if (aiApiKey == null || aiApiKey.isBlank()) {
                 throw new BusinessException(
-                        "Chưa cấu hình khóa API Gemini. Vui lòng đặt SMARTEDU_AI_API_KEY trước khi sử dụng AI.",
+                        "Dịch vụ tạo câu hỏi chưa sẵn sàng. Vui lòng liên hệ quản trị viên.",
                         HttpStatus.SERVICE_UNAVAILABLE);
             }
 
@@ -364,7 +364,7 @@ public class AiQuestionService {
             throw new BusinessException(msg, HttpStatus.GATEWAY_TIMEOUT);
         } catch (Exception e) {
             long elapsed = System.currentTimeMillis() - startMs;
-            String msg = "Không thể tạo lại câu hỏi bằng AI: " + e.getMessage();
+            String msg = "Chưa thể tạo lại câu hỏi. Câu cũ vẫn được giữ. Vui lòng thử lại sau.";
             inNewTransaction(() -> {
                 logRegenerationFailure(user, prep.generationRequestId(), msg, elapsed, "AI_API_ERROR");
                 return null;
@@ -995,12 +995,39 @@ public class AiQuestionService {
                 context, questionCount, questionType, difficulty,
                 contentScope, scopeDescription, avoidContents, additionalRequirement);
 
-        String responseBody = invokeGeminiHttp(prompt);
-        return parseGeminiResponse(responseBody, pages, questionType, difficulty, avoidContents);
+        // Retry only the malformed batch, outside persistence and without replaying completed batches.
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            if (attempt > 1) Thread.sleep(500L * (attempt - 1));
+            String responseBody = invokeGeminiHttp(prompt);
+            try {
+                var items = parseGeminiResponse(responseBody, pages, questionType, difficulty, avoidContents);
+                if (!items.isEmpty()) return items;
+            } catch (com.fasterxml.jackson.core.JsonProcessingException malformed) {
+                // Do not expose raw model responses or fragments of student documents.
+            }
+        }
+        throw new BusinessException("AI đã thử 3 lần nhưng chưa tạo được câu hỏi hợp lệ. "
+                + "Hãy giảm số câu hoặc chọn phần tài liệu có nội dung rõ hơn rồi thử lại.",
+                HttpStatus.BAD_GATEWAY);
+    }
+
+    private static Map<String, Object> questionSchema() {
+        var text = Map.of("type", "STRING");
+        var option = Map.of("type", "OBJECT",
+                "properties", Map.of("label", text, "content", text, "isCorrect", Map.of("type", "BOOLEAN")),
+                "required", List.of("label", "content", "isCorrect"));
+        var fields = Map.of(
+                "questionType", Map.of("type", "STRING", "enum", List.of("MULTIPLE_CHOICE", "TRUE_FALSE")),
+                "content", text, "explanation", text, "referenceExcerpt", text,
+                "difficulty", Map.of("type", "STRING", "enum", List.of("EASY", "MEDIUM", "HARD")),
+                "options", Map.of("type", "ARRAY", "items", option, "minItems", 2, "maxItems", 4));
+        return Map.of("type", "ARRAY", "items", Map.of("type", "OBJECT", "properties", fields,
+                "required", List.of("questionType", "content", "explanation", "referenceExcerpt", "difficulty", "options")));
     }
 
     protected String invokeGeminiHttp(String prompt) throws Exception {
         Map<String, Object> body = Map.of(
+                "generationConfig", Map.of("responseMimeType", "application/json", "responseSchema", questionSchema()),
                 "contents", List.of(Map.of("parts", List.of(Map.of("text", prompt))))
         );
 
@@ -1016,7 +1043,12 @@ public class AiQuestionService {
 
         HttpResponse<String> response = client.send(httpRequest, HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() >= 400) {
-            throw new RuntimeException("Gemini API HTTP " + response.statusCode());
+            if (response.statusCode() == 429) {
+                throw new BusinessException("Dịch vụ AI đang bận hoặc đã đạt giới hạn lượt tạo. Vui lòng thử lại sau.",
+                        HttpStatus.TOO_MANY_REQUESTS);
+            }
+            throw new BusinessException("Dịch vụ AI tạm thời không thể tạo câu hỏi. Vui lòng thử lại sau ít phút.",
+                    HttpStatus.BAD_GATEWAY);
         }
         return response.body();
     }
@@ -1083,40 +1115,31 @@ public class AiQuestionService {
             String requestedType,
             String requestedDifficulty,
             List<String> avoidContents) throws Exception {
+        if (responseBody == null || responseBody.isBlank()) return List.of();
         JsonNode root = objectMapper.readTree(responseBody);
-        JsonNode candidates = root.path("candidates");
-        if (!candidates.isArray() || candidates.isEmpty()) {
-            String reason = root.path("promptFeedback").path("blockReason").asText();
-            throw new RuntimeException(reason.isBlank()
-                    ? "Gemini không trả về nội dung candidates."
-                    : "Gemini từ chối nội dung: " + reason);
+        JsonNode candidate = root.path("candidates").path(0);
+        String reason = candidate.path("finishReason").asText("");
+        if (root.path("promptFeedback").hasNonNull("blockReason")
+                || Set.of("SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII").contains(reason)) {
+            throw new BusinessException("AI không thể sử dụng nội dung này. Hãy chọn phần học liệu khác.",
+                    HttpStatus.UNPROCESSABLE_ENTITY);
         }
-
+        if ("MAX_TOKENS".equals(reason)) return List.of();
         StringBuilder rawText = new StringBuilder();
-        for (JsonNode part : candidates.get(0).path("content").path("parts")) {
-            if (part.has("text")) {
+        for (JsonNode part : candidate.path("content").path("parts")) {
+            if (!part.path("thought").asBoolean(false) && part.path("text").isTextual()) {
                 rawText.append(part.path("text").asText());
             }
         }
-        if (rawText.isEmpty()) {
-            throw new RuntimeException("Gemini trả về candidates nhưng không có văn bản.");
-        }
 
-        String jsonClean = rawText.toString()
+        String jsonClean = rawText.toString().strip()
                 .replaceAll("(?is)^```(?:json)?\\s*", "")
                 .replaceAll("(?is)\\s*```$", "")
                 .trim();
-        int arrayStart = jsonClean.indexOf('[');
-        int arrayEnd = jsonClean.lastIndexOf(']');
-        if (arrayStart < 0 || arrayEnd < arrayStart) {
-            throw new RuntimeException("Gemini không trả về JSON mảng câu hỏi hợp lệ.");
-        }
-        jsonClean = jsonClean.substring(arrayStart, arrayEnd + 1);
-
-        JsonNode arr = objectMapper.readTree(jsonClean);
-        if (!arr.isArray() || arr.isEmpty()) {
-            throw new RuntimeException("Gemini không tạo ra câu hỏi.");
-        }
+        if (jsonClean.isBlank()) return List.of();
+        JsonNode arr = objectMapper.reader().with(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                .readTree(jsonClean);
+        if (arr == null || !arr.isArray() || arr.isEmpty()) return List.of();
 
         Set<String> seenQuestions = new LinkedHashSet<>();
         if (avoidContents != null) {
@@ -1129,16 +1152,19 @@ public class AiQuestionService {
 
         List<GeneratedQuestionItem> result = new ArrayList<>();
         for (JsonNode node : arr) {
+            if (!node.path("content").isTextual() || !node.path("options").isArray()) continue;
             String content = node.path("content").asText("").trim();
             if (content.isBlank()) {
                 continue;
             }
             String dedupKey = normalizeForDedup(content);
-            if (!seenQuestions.add(dedupKey)) {
+            if (seenQuestions.contains(dedupKey)) {
                 continue;
             }
 
             String nodeType = node.path("questionType").asText("").trim().toUpperCase(Locale.ROOT);
+            if (!nodeType.isEmpty() && !nodeType.equals(requestedType) && !"MIXED".equals(requestedType)) continue;
+            if ("MIXED".equals(requestedType) && !Set.of("TRUE_FALSE", "MULTIPLE_CHOICE").contains(nodeType)) continue;
             String itemType;
             if ("TRUE_FALSE".equals(requestedType)) {
                 itemType = "TRUE_FALSE";
@@ -1151,6 +1177,7 @@ public class AiQuestionService {
             List<GeneratedOptionItem> opts = new ArrayList<>();
             int idx = 0;
             for (JsonNode o : node.path("options")) {
+                if (!o.path("isCorrect").isBoolean() || !o.path("content").isTextual()) break;
                 String optionContent = o.path("content").asText("").trim();
                 if (!optionContent.isBlank()) {
                     String label = o.path("label").asText("").trim();
@@ -1162,6 +1189,9 @@ public class AiQuestionService {
                 }
             }
 
+            if (opts.size() != node.path("options").size() || opts.size() > 4
+                    || opts.stream().map(GeneratedOptionItem::label).distinct().count() != opts.size()
+                    || opts.stream().map(GeneratedOptionItem::content).distinct().count() != opts.size()) continue;
             if ("TRUE_FALSE".equals(itemType)) {
                 opts = normalizeTrueFalseOptions(opts);
                 if (opts == null) {
@@ -1181,6 +1211,7 @@ public class AiQuestionService {
                 itemDiff = "MEDIUM";
             }
 
+            seenQuestions.add(dedupKey);
             result.add(new GeneratedQuestionItem(
                     itemType, content, explanation, itemDiff, referenceExcerpt, referencePage, opts));
         }

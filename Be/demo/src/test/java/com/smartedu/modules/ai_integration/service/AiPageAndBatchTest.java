@@ -70,4 +70,50 @@ class AiPageAndBatchTest {
         req.setQuestionCount(251);
         assertThatThrownBy(() -> service.generateQuestions(null,req)).hasMessageContaining("250");
     }
+    static class Responses extends AiQuestionService {
+        int calls;
+        final List<String> replies;
+        Responses(String... replies) {
+            super(null,null,null,null,null,null,new ObjectMapper(),null);
+            this.replies = List.of(replies);
+        }
+        @Override protected String invokeGeminiHttp(String prompt) throws Exception {
+            String text = replies.get(calls++);
+            if (text.equals("blocked")) return "{\"promptFeedback\":{\"blockReason\":\"SAFETY\"}}";
+            return new ObjectMapper().writeValueAsString(Map.of("candidates", List.of(Map.of(
+                    "content", Map.of("parts", List.of(Map.of("text", text)))))));
+        }
+    }
+
+    private GenerateQuestionsRequest oneQuestion() {
+        var req = new GenerateQuestionsRequest();
+        req.setQuestionType("TRUE_FALSE");
+        req.setQuestionCount(1);
+        req.setDifficulty("EASY");
+        return req;
+    }
+
+    @Test void malformedAndEmptyResponsesRecoverOnThirdCall() throws Exception {
+        var service = new Responses("[{\"content\" q}]", "[]", """
+                [{"content":"Example","options":[{"content":"True","isCorrect":true},
+                {"content":"False","isCorrect":false}]}]
+                """);
+        assertThat(service.generateBatches("source",oneQuestion())).hasSize(1);
+        assertThat(service.calls).isEqualTo(3);
+    }
+
+    @Test void invalidResponsesStopAfterThreeWithSafeGuidance() {
+        var service = new Responses("bad","[{}]","[{\"secret\" q}]");
+        assertThatThrownBy(() -> service.generateBatches("source",oneQuestion()))
+                .hasMessageContaining("3 lần").hasMessageContaining("giảm số câu")
+                .hasMessageNotContaining("secret").hasMessageNotContaining("Unexpected");
+        assertThat(service.calls).isEqualTo(3);
+    }
+
+    @Test void blockedRequestsAreNotRetried() {
+        var service = new Responses("blocked");
+        assertThatThrownBy(() -> service.generateBatches("source",oneQuestion()))
+                .hasMessageContaining("học liệu khác");
+        assertThat(service.calls).isOne();
+    }
 }

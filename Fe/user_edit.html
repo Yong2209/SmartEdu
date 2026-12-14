@@ -1944,6 +1944,15 @@ document.addEventListener("DOMContentLoaded", async function () {
       : "<option>Toàn bộ tài liệu</option>";
   }
   $("aiSrc").addEventListener("change",refreshScope);
+  function aiMessage(error){
+    const message=error?.message||"";
+    if(error?.name==="TypeError" || /Failed to fetch|NetworkError|Load failed/i.test(message))
+      return "Mất kết nối. Hãy kiểm tra mạng rồi thử lại.";
+    if(!message || /json|exception|unexpected|HTTP |StreamRead|line:|column:|REDACTED|SQLSTATE|stack trace/i.test(message))
+      return "Chưa thể tạo câu hỏi. Hãy thử lại với ít câu hơn hoặc chọn phần tài liệu khác.";
+    return message;
+  }
+
   $("aiGen").addEventListener("click",async ()=>{
     const m=materials.find(x=>x.id==$("aiSrc").value); if(!m) return toast("Vui lòng chọn học liệu đã xử lý");
     const selectedType=$("aiType").value;
@@ -1954,7 +1963,7 @@ document.addEventListener("DOMContentLoaded", async function () {
       return;
     }
     const btn=$("aiGen"); btn.disabled=true; btn.textContent="AI đang tạo câu hỏi...";
-    $("aiList").innerHTML='<div class="empty-r"><b>Đang phân tích học liệu...</b>Vui lòng chờ trong giây lát.</div>';
+    $("aiList").innerHTML='<div class="empty-r"><b>Đang tạo và kiểm tra câu hỏi…</b>Nếu câu trả lời chưa đúng định dạng, SmartEdu sẽ tự thử lại tối đa 2 lần.</div>';
     try {
 
       const background=n>10;
@@ -1995,9 +2004,8 @@ document.addEventListener("DOMContentLoaded", async function () {
       if(warning) $("aiMeta").textContent=warning;
       toast(warning||response.message||"Đã tạo bộ câu hỏi bằng AI");
     } catch(error){
-      $("aiList").innerHTML='<div class="empty-r"><b>Không thể tạo câu hỏi</b>'+esc(error.message)+"</div>";
-      $("aiMeta").textContent="Tạo câu hỏi thất bại";
-      toast(error.message);
+      $("aiList").innerHTML='<div role="alert" class="empty-r"><b>Chưa tạo được bộ câu hỏi</b>'+esc(aiMessage(error))+"</div>";
+      $("aiMeta").textContent="Bạn có thể điều chỉnh lựa chọn và thử lại.";
     } finally {
       btn.disabled=false; btn.textContent="Tạo câu hỏi bằng AI";
     }
@@ -2098,7 +2106,7 @@ document.addEventListener("DOMContentLoaded", async function () {
       const response=await requestApi(path,{method,body:body===undefined ? undefined : JSON.stringify(body)});
       onSuccess(response);
     } catch(error){
-      showQuestionError(error.message||"Không thể xử lý câu hỏi. Vui lòng thử lại.");
+      showQuestionError(path.includes("/regenerate") ? aiMessage(error)+" Câu hỏi cũ vẫn được giữ." : error.message);
     } finally {
       if(submitQuestion.textContent===pendingLabel) submitQuestion.textContent=idleLabel;
       submitQuestion.disabled=false;
