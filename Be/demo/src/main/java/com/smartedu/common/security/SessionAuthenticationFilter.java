@@ -43,7 +43,20 @@ public class SessionAuthenticationFilter extends OncePerRequestFilter {
     }
 
     private void authenticate(UserSession session, HttpServletRequest request) {
-        session.setLastActivityAt(LocalDateTime.now());
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime expiry = session.getExpiresAt();
+        if ("/api/auth/keep-alive".equals(request.getServletPath())
+                && "POST".equals(request.getMethod()) && session.getLastActivityAt() != null) {
+            // Preserve the idle interval issued at login. Only explicit activity renews it.
+            var interval = java.time.Duration.between(session.getLastActivityAt(), expiry);
+            var limit = "ADMIN".equalsIgnoreCase(session.getUser().getRole().getCode())
+                    ? java.time.Duration.ofHours(2) : java.time.Duration.ofDays(30);
+            var next = now.plus(interval.compareTo(limit) > 0 ? limit : interval);
+            if (userSessionRepository.extend(session.getId(), now, next) > 0) {
+                expiry = next;
+            }
+        }
+        request.setAttribute("sessionExpiry", expiry.atZone(java.time.ZoneId.systemDefault()).toInstant());
         UsernamePasswordAuthenticationToken authentication =
                 new UsernamePasswordAuthenticationToken(
                         session.getUser().getUsername(), null, java.util.List.of());

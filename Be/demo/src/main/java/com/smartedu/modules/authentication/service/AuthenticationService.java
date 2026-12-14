@@ -4,9 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
-import java.time.Instant;
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.Base64;
 
 import jakarta.transaction.Transactional;
@@ -38,7 +36,7 @@ public class AuthenticationService {
             UserRepository userRepository,
             UserSessionRepository userSessionRepository,
             PasswordEncoder passwordEncoder,
-            @Value("${smartedu.security.jwt.expiration-ms:3600000}") long expirationMs) {
+            @Value("${smartedu.security.student-session-ms:86400000}") long expirationMs) {
         this.userRepository = userRepository;
         this.userSessionRepository = userSessionRepository;
         this.passwordEncoder = passwordEncoder;
@@ -67,12 +65,15 @@ public class AuthenticationService {
         }
 
         String accessToken = generateToken();
-        LocalDateTime expiresAt = LocalDateTime.now().plusNanos(expirationMs * 1_000_000);
+        LocalDateTime now = LocalDateTime.now();
+        boolean admin = "ADMIN".equalsIgnoreCase(user.getRole().getCode());
+        LocalDateTime expiresAt = admin ? now.plusHours(2)
+                : request.remember() ? now.plusDays(30) : now.plus(java.time.Duration.ofMillis(expirationMs));
 
         UserSession session = new UserSession();
         session.setUser(user);
         session.setTokenHash(hashToken(accessToken));
-        session.setLastActivityAt(LocalDateTime.now());
+        session.setLastActivityAt(now);
         session.setExpiresAt(expiresAt);
         userSessionRepository.save(session);
 
@@ -81,7 +82,7 @@ public class AuthenticationService {
 
         return new LoginResponse(
                 accessToken,
-                expiresAt.toInstant(ZoneOffset.UTC),
+                expiresAt.atZone(java.time.ZoneId.systemDefault()).toInstant(),
                 user.getId(),
                 user.getFullName(),
                 user.getUsername(),

@@ -46,6 +46,11 @@ public class AuthenticationController {
         return ApiResponse.success(authenticationService.login(request), "Login successful");
     }
 
+    @PostMapping("/keep-alive")
+    public ApiResponse<Object> keepAlive(HttpServletRequest request) {
+        return ApiResponse.success(request.getAttribute("sessionExpiry"), "OK");
+    }
+
     @PostMapping("/logout")
     public ApiResponse<Void> logout(HttpServletRequest request) {
         String authorization = request.getHeader("Authorization");

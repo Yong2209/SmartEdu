@@ -45,7 +45,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(
                                 "/", "/index.html", "/super_index.html", "/admin.html", "/user_edit.html",
-                                "/admin.js", "/schedule.js", "/outputs/smartedu-schedule-sample/thoi-khoa-bieu-mau.xlsx",
+                                "/session.js", "/policies.html", "/admin.js", "/schedule.js", "/outputs/smartedu-schedule-sample/thoi-khoa-bieu-mau.xlsx",
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",

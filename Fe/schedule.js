@@ -591,7 +591,33 @@ window.addEventListener("smartedu:student-ready", ({ detail: { request, requestA
     return colors[Math.abs(numeric) % colors.length];
   }
 
+  function showCreditPreview() {
+    const box = $("creditPreview");
+    const manual = scheduleSource === "manual";
+    const chosen = manual ? currentManualSelection() : selectedCourses();
+    if (!chosen.length) { box.textContent = ""; return; }
+    if (!manual && !prerequisiteCheck) {
+      box.textContent = prerequisiteCheckError || "Đang kiểm tra điều kiện tiên quyết…";
+      return;
+    }
+    const issues = manual ? [] : prerequisiteCheck.ineligibleCourses || [];
+    const blocked = new Set(issues.map(c => Number(c.courseId)));
+    const eligible = chosen.reduce((sum,c) => sum + (blocked.has(Number(c.courseId ?? c.id)) ? 0 : Number(c.credits || 0)),0);
+    const min = Number($("minCr").value || 12);
+    const max = Number($("maxCr").value || 25);
+    const delta = eligible < min ? `Thiếu ${min-eligible}` : eligible > max ? `Vượt ${eligible-max}` : "Trong giới hạn";
+    box.style.color = issues.length || eligible<min || eligible>max ? "#903708" : "#116047";
+    box.style.whiteSpace = "pre-line";
+    box.textContent = [
+      manual ? "Dữ liệu nhập tay chưa kiểm tra tiên quyết." : `${eligible} tín chỉ đủ điều kiện.`,
+      `${delta} (${min}–${max} tín chỉ).`,
+      ...issues.map(c => `${c.courseName}: ${c.missingPrerequisites?.length
+        ? "cần hoàn thành " + c.missingPrerequisites.map(p=>p.courseName).join(", ") : c.reason}`)
+    ].join("\n");
+  }
+
   function renderStep1() {
+    showCreditPreview();
     const query = $("schCourseSearch").value.trim().toLocaleLowerCase("vi");
     const filtered = courses.filter(course => `${course.courseCode} ${course.courseName}`.toLocaleLowerCase("vi").includes(query));
     $("schCourseList").innerHTML = filtered.length ? filtered.map(course => {
@@ -833,6 +859,7 @@ window.addEventListener("smartedu:student-ready", ({ detail: { request, requestA
       if (requestId !== prerequisiteCheckRequest) return null;
       prerequisiteCheck = result;
       prerequisiteCheckError = "";
+      showCreditPreview();
       renderDoneCourses();
       return result;
     } catch (error) {
@@ -840,6 +867,7 @@ window.addEventListener("smartedu:student-ready", ({ detail: { request, requestA
         prerequisiteCheck = null;
         prerequisiteCheckError = `Không kiểm tra được điều kiện tiên quyết: ${error.message}`;
         renderDoneCourses();
+        showCreditPreview();
         toast(prerequisiteCheckError);
       }
       return null;
@@ -876,6 +904,7 @@ window.addEventListener("smartedu:student-ready", ({ detail: { request, requestA
   }
 
   function updateCreditRange() {
+    showCreditPreview();
     const min = Number($("minCr").value || 0);
     const max = Number($("maxCr").value || 0);
     $("crRangeTxt").textContent = min && max ? `${min}–${max} tín chỉ` : "Nhập giới hạn tín chỉ";
@@ -1671,7 +1700,7 @@ window.addEventListener("smartedu:student-ready", ({ detail: { request, requestA
     if (checkbox.checked) selectedCourseIds.add(id); else selectedCourseIds.delete(id);
     prerequisiteCheck = null;
     prerequisiteCheckError = "";
-    prerequisiteCheckRequest++;
+    refreshPrerequisiteCheck();
     renderStep1();
   });
   $("schCourseList").addEventListener("click", event => {
@@ -1691,7 +1720,7 @@ window.addEventListener("smartedu:student-ready", ({ detail: { request, requestA
     if (button) {
       prerequisiteCheck = null;
       prerequisiteCheckError = "";
-      prerequisiteCheckRequest++;
+      refreshPrerequisiteCheck();
     }
     renderStep1();
   });

@@ -1,7 +1,7 @@
 const API_BASE_URL = window.SMARTEDU_API_BASE_URL || (location.protocol === "file:" || (["localhost", "127.0.0.1"].includes(location.hostname) && location.port !== "8080") ? "http://localhost:8080" : location.origin);
-const accessToken = localStorage.getItem("smartedu_access_token");
+const accessToken = authStore.getItem("smartedu_access_token");
 let sessionUser = null;
-try { sessionUser = JSON.parse(localStorage.getItem("smartedu_user") || "null"); } catch (_) {}
+try { sessionUser = JSON.parse(authStore.getItem("smartedu_user") || "null"); } catch (_) {}
 
 let accounts = [];
 let roles = [];
@@ -50,8 +50,8 @@ function formatDateTime(value) {
 
 async function adminApi(path, options = {}) {
   if (!accessToken || !sessionUser || sessionUser.role !== "ADMIN") {
-    localStorage.removeItem("smartedu_access_token");
-    localStorage.removeItem("smartedu_user");
+    authStore.removeItem("smartedu_access_token");
+    authStore.removeItem("smartedu_user");
     window.location.replace("super_index.html");
     throw new Error("Vui lòng đăng nhập bằng tài khoản quản trị.");
   }
@@ -69,8 +69,8 @@ async function adminApi(path, options = {}) {
 
   const payload = await response.json().catch(() => ({}));
   if (response.status === 401) {
-    localStorage.removeItem("smartedu_access_token");
-    localStorage.removeItem("smartedu_user");
+    authStore.removeItem("smartedu_access_token");
+    authStore.removeItem("smartedu_user");
     window.location.replace("super_index.html");
   }
   if (!response.ok || payload.success === false) {
@@ -81,8 +81,8 @@ async function adminApi(path, options = {}) {
 
 async function adminDownload(path, filename) {
   if (!accessToken || !sessionUser || sessionUser.role !== "ADMIN") {
-    localStorage.removeItem("smartedu_access_token");
-    localStorage.removeItem("smartedu_user");
+    authStore.removeItem("smartedu_access_token");
+    authStore.removeItem("smartedu_user");
     window.location.replace("super_index.html");
     throw new Error("Vui lòng đăng nhập bằng tài khoản quản trị.");
   }
@@ -95,8 +95,8 @@ async function adminDownload(path, filename) {
   if (!response.ok) {
     const payload = await response.json().catch(() => ({}));
     if (response.status === 401) {
-      localStorage.removeItem("smartedu_access_token");
-      localStorage.removeItem("smartedu_user");
+      authStore.removeItem("smartedu_access_token");
+      authStore.removeItem("smartedu_user");
       window.location.replace("super_index.html");
     }
     throw new Error(payload.message || `Không tải được file mẫu (${response.status}).`);
@@ -724,7 +724,18 @@ function renderSelectedPrerequisite() {
   document.getElementById("deleteTreeBtn").disabled = false;
   document.getElementById("editTreeBtn").style.display = "inline-flex";
   document.getElementById("treePanelTitle").textContent = `Điều kiện · ${relation.courseName}`;
-  document.getElementById("treeCanvas").innerHTML = `<div class="tree-node target"><div class="node-code">${escapeHtml(relation.courseCode)}</div><div class="node-name">${escapeHtml(relation.courseName)}</div><div class="node-role">Học phần</div></div><div class="tree-vline"></div><div class="tree-node"><div class="node-code">${escapeHtml(relation.prerequisiteCourseCode)}</div><div class="node-name">${escapeHtml(relation.prerequisiteCourseName)}</div><div class="node-role">Học phần tiên quyết</div></div>`;
+  const branches = prerequisiteRelations.filter(item => item.courseId === relation.courseId);
+  const canvas = document.getElementById("treeCanvas");
+  canvas.innerHTML = `<div class="tree-node target"><div class="node-code">${escapeHtml(relation.courseCode)}</div>
+    <div class="node-name">${escapeHtml(relation.courseName)}</div></div>
+    <div class="tree-vline"></div><strong>${branches.length} học phần tiên quyết trực tiếp</strong>
+    <p style="margin:10px;text-align:center">Chọn một quan hệ để sửa hoặc xóa</p>
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+    ${branches.map(item => `<button type="button" class="tree-node" aria-pressed="${item.id === relation.id}"
+      onclick="selectPrerequisite(${Number(item.id)})" style="cursor:pointer;${item.id === relation.id ? "outline:2px solid #5145bf;background:#efedff" : ""}">
+      <span class="node-code">${escapeHtml(item.prerequisiteCourseCode)}</span><br>
+      ${escapeHtml(item.prerequisiteCourseName)}${item.id === relation.id ? "<br><strong>Đang chọn</strong>" : ""}</button>`).join("")}
+    </div>`;
 }
 
 function selectPrerequisite(id) {
@@ -753,10 +764,10 @@ document.getElementById("editTreeBtn").addEventListener("click", () => {
 });
 document.getElementById("deleteTreeBtn").addEventListener("click", async () => {
   const relation = prerequisiteRelations.find(item => item.id === selectedPrerequisiteId);
-  if (!relation) return;
+  if (!relation || !confirm(`Xóa yêu cầu hoàn thành ${relation.prerequisiteCourseCode} trước khi học ${relation.courseCode}?`)) return;
   try {
     await adminApi(`/api/admin/prerequisites/courses/${relation.courseId}/${relation.prerequisiteCourseId}`, { method: "DELETE" });
-    prerequisiteRelations = prerequisiteRelations.filter(item => item.id !== selectedPrerequisiteId);
+    prerequisiteRelations = prerequisiteRelations.filter(item => item.id !== relation.id);
     selectedPrerequisiteId = prerequisiteRelations[0]?.id ?? null;
     renderPrerequisiteList(); renderSelectedPrerequisite();
     showToast("Đã xóa điều kiện tiên quyết.");
@@ -952,8 +963,8 @@ document.getElementById("userTrigger").addEventListener("click", event => { even
 document.addEventListener("click", () => userMenu.classList.remove("open"));
 function adminLogout() {
   adminApi("/api/auth/logout", { method: "POST" }).catch(() => {}).finally(() => {
-    localStorage.removeItem("smartedu_access_token");
-    localStorage.removeItem("smartedu_user");
+    authStore.removeItem("smartedu_access_token");
+    authStore.removeItem("smartedu_user");
     window.location.replace("super_index.html");
   });
 }
@@ -979,11 +990,10 @@ document.getElementById("globalSearchInput").addEventListener("input", event => 
 
 function adminStart() {
   if (!accessToken || !sessionUser || sessionUser.role !== "ADMIN") {
-    localStorage.removeItem("smartedu_access_token");
-    localStorage.removeItem("smartedu_user");
-    window.location.replace("super_index.html");
+    window.location.replace(sessionUser?.role === "STUDENT" && accessToken ? "user_edit.html" : "super_index.html");
     return;
   }
+  watchSession(API_BASE_URL, accessToken);
   const displayName = sessionUser.fullName || sessionUser.username || sessionUser.email || "Quản trị viên";
   document.querySelector("#userTrigger .user-info strong").textContent = displayName;
   document.querySelector("#userTrigger .user-info small").textContent = "Quản trị viên";
