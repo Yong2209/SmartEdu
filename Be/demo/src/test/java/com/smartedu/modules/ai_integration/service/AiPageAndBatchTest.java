@@ -1,0 +1,73 @@
+package com.smartedu.modules.ai_integration.service;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smartedu.modules.ai_integration.dto.AiDtos.GenerateQuestionsRequest;
+import com.smartedu.modules.learning.service.DocumentExtractionService;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.util.*;
+import org.apache.pdfbox.pdmodel.*;
+import org.apache.pdfbox.pdmodel.font.*;
+import org.junit.jupiter.api.Test;
+import static org.assertj.core.api.Assertions.*;
+
+class AiPageAndBatchTest {
+    @Test void pdfIncludesEmptyPagesAndPreservesOriginalNumbers() throws Exception {
+        var bytes = new ByteArrayOutputStream();
+        try (PDDocument pdf = new PDDocument()) {
+            for (String line : List.of("Alpha", "", "Third page quotation", "")) {
+                PDPage page = new PDPage();
+                pdf.addPage(page);
+                if (line.isEmpty()) continue;
+                try (var stream = new PDPageContentStream(pdf, page)) {
+                    stream.beginText();
+                    stream.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 12);
+                    stream.newLineAtOffset(30, 600);
+                    stream.showText(line);
+                    stream.endText();
+                }
+            }
+            pdf.save(bytes);
+        }
+        String text = new DocumentExtractionService().extract(new ByteArrayInputStream(bytes.toByteArray()), "pdf");
+        assertThat(text.split("\f", -1)).hasSize(5);
+        var pages = new SourcePages(SourcePages.range(text, 3, 4));
+        assertThat(pages.locate("Third\npage quotation")).isEqualTo(3L);
+        assertThat(pages.locate("Alpha")).isNull();
+    }
+
+    @Test void unknownOrAmbiguousPagesAreNeverGuessed() {
+        assertThat(new SourcePages("No page boundaries").locate("No page")).isNull();
+        var pages = new SourcePages("\fCommon heading\none\fCommon heading\ntwo");
+        assertThat(pages.locate("Common heading")).isNull();
+        assertThat(pages.locate("not present")).isNull();
+        assertThat(pages.locate("two")).isEqualTo(2L);
+    }
+
+    @Test void generates250DistinctQuestionsAndIgnoresWrongModelPage() throws Exception {
+        var mapper = new ObjectMapper();
+        var service = new AiQuestionService(null,null,null,null,null,null,mapper,null) {
+            int calls;
+            @Override protected String invokeGeminiHttp(String prompt) throws Exception {
+                List<Object> qs = new ArrayList<>();
+                for (int i = 0; i < 10; i++) {
+                    qs.add(Map.of("content","Question number " + (calls * 10 + i),
+                            "referencePage",1, "referenceExcerpt","Source text",
+                            "options",List.of(Map.of("content","True","isCorrect",true),
+                                              Map.of("content","False","isCorrect",false))));
+                }
+                calls++;
+                return mapper.writeValueAsString(Map.of("candidates",List.of(Map.of("content",
+                        Map.of("parts", List.of(Map.of("text",mapper.writeValueAsString(qs))))))));
+            }
+        };
+        var req = new GenerateQuestionsRequest();
+        req.setQuestionType("TRUE_FALSE");
+        req.setQuestionCount(250);
+        var result = service.generateBatches("\fIntroduction\fSource text", req);
+        assertThat(service.calls).isEqualTo(25);
+        assertThat(result).hasSize(250).allSatisfy(q -> assertThat(q.referencePage()).isEqualTo(2L));
+        req.setQuestionCount(251);
+        assertThatThrownBy(() -> service.generateQuestions(null,req)).hasMessageContaining("250");
+    }
+}

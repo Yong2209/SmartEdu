@@ -51,6 +51,11 @@ public class AiLearningController {
     }
 
     // PB11: Generate questions + check status + retry
+    @PostMapping("/questions/generate-async")
+    public ApiResponse<Long> startGeneration(@Valid @RequestBody GenerateQuestionsRequest req) {
+        return ApiResponse.success(aiQuestionService.startGeneration(getCurrentUser(), req));
+    }
+
     @PostMapping("/questions/generate")
     public ApiResponse<QuestionSetResponse> generateQuestions(@Valid @RequestBody GenerateQuestionsRequest req) {
         QuestionSetResponse response = aiQuestionService.generateQuestions(getCurrentUser(), req);

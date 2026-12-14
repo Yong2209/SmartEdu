@@ -150,7 +150,7 @@ public class LearningMaterialService {
             content.setLearningMaterial(material);
             content.setExtractedText(extractedText);
             content.setExtractionStatus("COMPLETED");
-            content.setExtractionVersion("1.0");
+            content.setExtractionVersion("2.0");
             content.setExtractedAt(
                 java.time.LocalDateTime.now()
             );
@@ -214,6 +214,12 @@ public class LearningMaterialService {
             material.getFileExtension(),
             material.getFileSizeBytes(),
             material.getProcessingStatus(),
+            "pdf".equalsIgnoreCase(material.getFileExtension())
+                ? contentRepository.findByLearningMaterialId(material.getId())
+                    .map(MaterialContent::getExtractedText)
+                    .filter(text -> text.startsWith("\f"))
+                    .map(text -> (int) text.chars().filter(c -> c == '\f').count()).orElse(null)
+                : null,
             material.getUploadedAt()
         );
     }

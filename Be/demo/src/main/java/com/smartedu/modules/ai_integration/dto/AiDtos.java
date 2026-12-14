@@ -57,7 +57,7 @@ public class AiDtos {
 
         @NotNull(message = "Vui lòng nhập số lượng câu hỏi")
         @Min(value = 1, message = "Số lượng câu hỏi tối thiểu là 1 câu")
-        @Max(value = 20, message = "Số lượng câu hỏi tối đa là 20 câu/lần")
+        @Max(value = 250, message = "Số lượng câu hỏi tối đa là 250 câu/lần")
         private Integer questionCount = 10;
 
         private String difficulty = "MIXED";
@@ -243,6 +243,7 @@ public class AiDtos {
         private BigDecimal maxScore;
         private String explanation;
         private String referenceExcerpt;
+        private Long referencePage;
     }
 
     @Data
@@ -263,6 +264,7 @@ public class AiDtos {
         private String correctAnswer;
         private String explanation;
         private String referenceExcerpt;
+        private Long referencePage;
         private LocalDateTime submittedAt;
         private List<OptionDto> options;
     }
@@ -307,6 +309,7 @@ public class AiDtos {
         private String correctAnswer;
         private String explanation;
         private String referenceExcerpt;
+        private Long referencePage;
         private List<OptionDto> options;
     }
 
@@ -331,5 +334,6 @@ public class AiDtos {
         private String correctAnswer;
         private String explanation;
         private String referenceExcerpt;
+        private Long referencePage;
     }
 }

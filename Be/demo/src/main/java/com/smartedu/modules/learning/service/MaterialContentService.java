@@ -115,6 +115,7 @@ public class MaterialContentService {
 
             content.setLearningMaterial(material);
             content.setExtractedText(text);
+            content.setExtractionVersion("2.0");
             content.setExtractionStatus("COMPLETED");
             content.setExtractedAt(
                 java.time.LocalDateTime.now()

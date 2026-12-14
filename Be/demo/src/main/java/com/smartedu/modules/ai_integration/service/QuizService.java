@@ -66,6 +66,7 @@ public class QuizService {
     private final ReviewSessionRepository reviewSessionRepository;
     private final ReviewSessionItemRepository reviewSessionItemRepository;
     private final ReviewAttemptRepository reviewAttemptRepository;
+    private final QuizCitations citations;
 
     @Transactional
     public Map<String, Object> createAndStartQuiz(User user, CreateQuizRequest req) {
@@ -294,6 +295,7 @@ public class QuizService {
                     : (wa.getAnswerText() != null && !wa.getAnswerText().isBlank() ? wa.getAnswerText() : "Bỏ trống"));
             itemMap.put("correctAnswer", wa.getCorrectAnswerSnapshot());
             itemMap.put("explanation", Objects.requireNonNullElse(wa.getExplanationSnapshot(), ""));
+            itemMap.put("referencePage", citations.page(q));
             itemMap.put("referenceExcerpt", Objects.requireNonNullElse(q.getReferenceExcerpt(), ""));
             itemMap.put("options", toOptionDtos(q));
             itemsPayload.add(itemMap);
@@ -334,6 +336,7 @@ public class QuizService {
                     .correctAnswer(wa.getCorrectAnswerSnapshot())
                     .explanation(wa.getExplanationSnapshot())
                     .referenceExcerpt(q.getReferenceExcerpt())
+                    .referencePage(citations.page(q))
                     .submittedAt(att.getSubmittedAt())
                     .options(toOptionDtos(q))
                     .build();
@@ -457,6 +460,7 @@ public class QuizService {
                 .correctAnswer(formatOptionText(correctOpt))
                 .explanation(q.getExplanation())
                 .referenceExcerpt(q.getReferenceExcerpt())
+                .referencePage(citations.page(q))
                 .build();
     }
 
@@ -549,6 +553,7 @@ public class QuizService {
                     .correctAnswer(formatOptionText(correctOpt))
                     .explanation(q.getExplanation())
                     .referenceExcerpt(q.getReferenceExcerpt())
+                    .referencePage(citations.page(q))
                     .options(toOptionDtos(q))
                     .build();
         }).toList();
@@ -656,6 +661,7 @@ public class QuizService {
                             .maxScore(a.getQuizTestQuestion().getMaxScore())
                             .explanation(a.getExplanationSnapshot())
                             .referenceExcerpt(q.getReferenceExcerpt())
+                            .referencePage(citations.page(q))
                             .build();
                 })
                 .toList();

@@ -9,5 +9,6 @@ public record LearningMaterialResponse(
     String fileExtension,
     Long fileSizeBytes,
     String processingStatus,
+    Integer pageCount,
     LocalDateTime uploadedAt
 ) {}

@@ -88,8 +88,36 @@ public class AiQuestionService {
     private long aiTimeoutMs;
 
     public QuestionSetResponse generateQuestions(User user, GenerateQuestionsRequest req) {
-        if (req.getQuestionCount() == null || req.getQuestionCount() < 1 || req.getQuestionCount() > 20) {
-            throw new BusinessException("Số lượng câu hỏi phải nằm trong khoảng từ 1 đến 20 câu.");
+        return runGeneration(user, req, prepare(user, req));
+    }
+
+    private final java.util.concurrent.Semaphore workers = new java.util.concurrent.Semaphore(2);
+
+    public Long startGeneration(User user, GenerateQuestionsRequest req) {
+        if (!workers.tryAcquire()) {
+            throw new BusinessException("AI đang bận. Vui lòng thử lại sau.", HttpStatus.TOO_MANY_REQUESTS);
+        }
+        try {
+            PreparedGeneration job = prepare(user, req);
+            Thread.startVirtualThread(() -> {
+                try {
+                    runGeneration(user, req, job);
+                } catch (BusinessException handled) {
+                    // runGeneration has already recorded the error for polling.
+                } finally {
+                    workers.release();
+                }
+            });
+            return job.requestId();
+        } catch (RuntimeException ex) {
+            workers.release();
+            throw ex;
+        }
+    }
+
+    private PreparedGeneration prepare(User user, GenerateQuestionsRequest req) {
+        if (req.getQuestionCount() == null || req.getQuestionCount() < 1 || req.getQuestionCount() > 250) {
+            throw new BusinessException("Số lượng câu hỏi phải nằm trong khoảng từ 1 đến 250 câu.");
         }
 
         String normalizedType = normalizeQuestionType(req.getQuestionType());
@@ -101,8 +129,12 @@ public class AiQuestionService {
         req.setContentScope(normalizedScope);
 
         // Phase 1: Validate material & persist PROCESSING status immediately in its own transaction
-        PreparedGeneration prepared = inNewTransaction(() -> prepareGenerationRequest(user, req));
+        return inNewTransaction(() -> prepareGenerationRequest(user, req));
 
+    }
+
+    private QuestionSetResponse runGeneration(User user, GenerateQuestionsRequest req, PreparedGeneration prepared) {
+        String normalizedScope = req.getContentScope();
         long startMs = System.currentTimeMillis();
         List<GeneratedQuestionItem> generatedItems;
         try {
@@ -113,15 +145,7 @@ public class AiQuestionService {
             }
 
             String scopedText = applyContentScope(prepared.extractedText(), normalizedScope, req.getScopeDescription());
-            generatedItems = callGeminiApi(
-                    scopedText,
-                    req.getQuestionCount(),
-                    normalizedType,
-                    normalizedDifficulty,
-                    normalizedScope,
-                    req.getScopeDescription(),
-                    List.of(),
-                    null);
+            generatedItems = generateBatches(scopedText, req);
 
             if (generatedItems == null || generatedItems.isEmpty()) {
                 throw new BusinessException("AI không trả về câu hỏi hợp lệ.", HttpStatus.BAD_GATEWAY);
@@ -130,6 +154,9 @@ public class AiQuestionService {
             if (generatedItems.size() > req.getQuestionCount()) {
                 generatedItems = new ArrayList<>(generatedItems.subList(0, req.getQuestionCount()));
             }
+            long elapsed = System.currentTimeMillis() - startMs;
+            List<GeneratedQuestionItem> finalItems = generatedItems;
+            return inNewTransaction(() -> completeGeneration(user, prepared, req, finalItems, elapsed));
         } catch (BusinessException e) {
             long elapsed = System.currentTimeMillis() - startMs;
             inNewTransaction(() -> {
@@ -154,10 +181,34 @@ public class AiQuestionService {
             });
             throw new BusinessException(msg, HttpStatus.BAD_GATEWAY);
         }
+    }
 
-        long elapsed = System.currentTimeMillis() - startMs;
-        List<GeneratedQuestionItem> finalItems = generatedItems;
-        return inNewTransaction(() -> completeGeneration(user, prepared, req, finalItems, elapsed));
+    // A single response for 250 questions exceeds the model output and HTTP time limits.
+    List<GeneratedQuestionItem> generateBatches(String text, GenerateQuestionsRequest req) throws Exception {
+        List<GeneratedQuestionItem> result = new ArrayList<>();
+        int target = req.getQuestionCount();
+        int batches = (target + 9) / 10;
+        String context = SourcePages.promptText(text);
+        SourcePages pages = new SourcePages(text);
+        for (int i = 0; i < batches && result.size() < target; i++) {
+            int windowSize = batches == 1 ? 64000 : 16000;
+            int offset = batches == 1 ? 0 : (int) ((long) Math.max(0, context.length() - windowSize) * i / (batches - 1));
+            String window = context.substring(offset, Math.min(context.length(), offset + windowSize));
+            int count = Math.min(10, target - result.size());
+            try {
+                List<GeneratedQuestionItem> items = requestBatch(window, pages, count,
+                        req.getQuestionType(), req.getDifficulty(), req.getContentScope(), req.getScopeDescription(),
+                        result.stream().map(GeneratedQuestionItem::content).toList(), null);
+                result.addAll(items.stream().limit(count).toList());
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw interrupted;
+            } catch (Exception error) {
+                if (result.isEmpty()) throw error;
+                break; // Preserve completed batches and report the actual count.
+            }
+        }
+        return result;
     }
 
     @Transactional(readOnly = true)
@@ -919,13 +970,19 @@ public class AiQuestionService {
             List<String> avoidContents,
             String additionalRequirement) throws Exception {
 
-        String context = truncate(extractedText, 12000);
+        return requestBatch(truncate(SourcePages.promptText(extractedText), 12000), new SourcePages(extractedText),
+                questionCount, questionType, difficulty, contentScope, scopeDescription, avoidContents, additionalRequirement);
+    }
+
+    private List<GeneratedQuestionItem> requestBatch(String context, SourcePages pages, int questionCount,
+            String questionType, String difficulty, String contentScope, String scopeDescription,
+            List<String> avoidContents, String additionalRequirement) throws Exception {
         String prompt = buildPrompt(
                 context, questionCount, questionType, difficulty,
                 contentScope, scopeDescription, avoidContents, additionalRequirement);
 
         String responseBody = invokeGeminiHttp(prompt);
-        return parseGeminiResponse(responseBody, questionType, difficulty, avoidContents);
+        return parseGeminiResponse(responseBody, pages, questionType, difficulty, avoidContents);
     }
 
     protected String invokeGeminiHttp(String prompt) throws Exception {
@@ -994,13 +1051,13 @@ public class AiQuestionService {
             }
         }
 
-        sb.append("- Mỗi câu hỏi cần có \"explanation\" (giải thích ngắn gọn) và \"referenceExcerpt\" (trích đoạn căn cứ trong học liệu nếu có).\n");
+        sb.append("- Mỗi câu hỏi cần có \"explanation\" (giải thích ngắn gọn) và \"referenceExcerpt\" (chép nguyên văn một câu liên tục từ đúng một trang, giữ nguyên ngôn ngữ gốc, không dịch, không thêm nhãn trang, không tự đoán số trang).\n");
         sb.append("Trả về DUY NHẤT một mảng JSON hợp lệ (không markdown, không giải thích ngoài JSON) theo cấu trúc:\n");
         String exampleDifficulty = "MIXED".equals(difficulty) ? "MEDIUM" : difficulty;
         if ("TRUE_FALSE".equals(questionType)) {
-            sb.append("[{\"questionType\":\"TRUE_FALSE\",\"content\":\"...\",\"explanation\":\"...\",\"difficulty\":\"%s\",\"referenceExcerpt\":\"...\",\"referencePage\":1,\"options\":[{\"label\":\"A\",\"content\":\"Đúng\",\"isCorrect\":true},{\"label\":\"B\",\"content\":\"Sai\",\"isCorrect\":false}]}]\n".formatted(exampleDifficulty));
+            sb.append("[{\"questionType\":\"TRUE_FALSE\",\"content\":\"...\",\"explanation\":\"...\",\"difficulty\":\"%s\",\"referenceExcerpt\":\"...\",\"options\":[{\"label\":\"A\",\"content\":\"Đúng\",\"isCorrect\":true},{\"label\":\"B\",\"content\":\"Sai\",\"isCorrect\":false}]}]\n".formatted(exampleDifficulty));
         } else {
-            sb.append("[{\"questionType\":\"MULTIPLE_CHOICE\",\"content\":\"...\",\"explanation\":\"...\",\"difficulty\":\"%s\",\"referenceExcerpt\":\"...\",\"referencePage\":1,\"options\":[{\"label\":\"A\",\"content\":\"...\",\"isCorrect\":true},{\"label\":\"B\",\"content\":\"...\",\"isCorrect\":false},{\"label\":\"C\",\"content\":\"...\",\"isCorrect\":false},{\"label\":\"D\",\"content\":\"...\",\"isCorrect\":false}]}]\n".formatted(exampleDifficulty));
+            sb.append("[{\"questionType\":\"MULTIPLE_CHOICE\",\"content\":\"...\",\"explanation\":\"...\",\"difficulty\":\"%s\",\"referenceExcerpt\":\"...\",\"options\":[{\"label\":\"A\",\"content\":\"...\",\"isCorrect\":true},{\"label\":\"B\",\"content\":\"...\",\"isCorrect\":false},{\"label\":\"C\",\"content\":\"...\",\"isCorrect\":false},{\"label\":\"D\",\"content\":\"...\",\"isCorrect\":false}]}]\n".formatted(exampleDifficulty));
         }
         sb.append("HỌC LIỆU:\n").append(context);
         return sb.toString();
@@ -1008,6 +1065,7 @@ public class AiQuestionService {
 
     private List<GeneratedQuestionItem> parseGeminiResponse(
             String responseBody,
+            SourcePages pages,
             String requestedType,
             String requestedDifficulty,
             List<String> avoidContents) throws Exception {
@@ -1101,9 +1159,7 @@ public class AiQuestionService {
 
             String explanation = blankToNull(node.path("explanation").asText(null));
             String referenceExcerpt = blankToNull(node.path("referenceExcerpt").asText(null));
-            Long referencePage = node.hasNonNull("referencePage") && node.path("referencePage").canConvertToLong()
-                    ? node.path("referencePage").asLong()
-                    : null;
+            Long referencePage = pages.locate(referenceExcerpt);
             String itemDiff = "MIXED".equals(requestedDifficulty)
                     ? node.path("difficulty").asText("MEDIUM").trim().toUpperCase(Locale.ROOT)
                     : requestedDifficulty;
@@ -1144,27 +1200,26 @@ public class AiQuestionService {
             return "";
         }
         String desc = scopeDescription != null ? scopeDescription.toLowerCase(Locale.ROOT) : "";
-        int len = text.length();
-        if ("FIRST_HALF".equals(contentScope) || desc.contains("nửa đầu")) {
-            return text.substring(0, Math.max(1, len / 2));
-        }
-        if ("SECOND_HALF".equals(contentScope) || desc.contains("nửa sau")) {
-            return text.substring(len / 2);
-        }
-        if (("PAGE_RANGE".equals(contentScope) || "CUSTOM".equals(contentScope)) && !desc.isBlank()) {
-            Matcher m = PAGE_RANGE_PATTERN.matcher(desc);
-            if (m.find()) {
-                int startPage = Math.max(1, Integer.parseInt(m.group(1)));
-                int endPage = Math.max(startPage, Integer.parseInt(m.group(2)));
-                if (desc.contains("trang") || "PAGE_RANGE".equals(contentScope)) {
-                    int approxTotalPages = Math.max(endPage, 10);
-                    int startIdx = Math.min(len - 1, (int) ((startPage - 1) / (double) approxTotalPages * len));
-                    int endIdx = Math.min(len, (int) (endPage / (double) approxTotalPages * len));
-                    if (endIdx > startIdx) {
-                        return text.substring(startIdx, endIdx);
-                    }
-                }
+        boolean first = "FIRST_HALF".equals(contentScope) || desc.contains("nửa đầu");
+        boolean second = "SECOND_HALF".equals(contentScope) || desc.contains("nửa sau");
+        int total = text.startsWith("\f") ? text.split("\f", -1).length - 1 : 0;
+        if (first || second) {
+            if (total <= 1) {
+                if (total == 1) return text;
+                int half = text.length() / 2;
+                return first ? text.substring(0, half) : text.substring(half);
             }
+            int middle = (total + 1) / 2;
+            return SourcePages.range(text, first ? 1 : middle + 1, first ? middle : total);
+        }
+        if ("PAGE_RANGE".equals(contentScope) || ("CUSTOM".equals(contentScope) && desc.contains("trang"))) {
+            Matcher m = PAGE_RANGE_PATTERN.matcher(desc);
+            if (total == 0) throw new BusinessException("Hãy tải lại PDF để xác định ranh giới trang.");
+            if (!m.find()) throw new BusinessException("Hãy nhập khoảng trang, ví dụ 2-5.");
+            int start = Integer.parseInt(m.group(1));
+            int end = Integer.parseInt(m.group(2));
+            if (start < 1 || end < start || end > total) throw new BusinessException("Khoảng trang không hợp lệ.");
+            return SourcePages.range(text, start, end);
         }
         return text;
     }
@@ -1240,11 +1295,13 @@ public class AiQuestionService {
                 : (qs.getGenerationRequest() != null ? qs.getGenerationRequest().getQuestionCount() : null);
 
         String warning = null;
-        if (requestedCount != null && generatedCount < requestedCount) {
-            warning = "AI chỉ tạo được " + generatedCount + "/" + requestedCount
+        if (reqCount != null && generatedCount < reqCount) {
+            warning = "AI chỉ tạo được " + generatedCount + "/" + reqCount
                     + " câu hỏi hợp lệ từ nội dung học liệu.";
         }
 
+        SourcePages pages = SourcePages.load(contentRepository,
+                qs.getSourceMaterial() == null ? null : qs.getSourceMaterial().getId());
         return QuestionSetResponse.builder()
                 .id(qs.getId())
                 .sourceMaterialId(qs.getSourceMaterial() != null ? qs.getSourceMaterial().getId() : null)
@@ -1258,11 +1315,16 @@ public class AiQuestionService {
                 .generatedQuestionCount(generatedCount)
                 .warningMessage(warning)
                 .savedAt(qs.getSavedAt())
-                .questions(activeQuestions.stream().map(this::toQuestionDto).toList())
+                .questions(activeQuestions.stream().map(q -> toQuestionDto(q, pages)).toList())
                 .build();
     }
 
     public QuestionDto toQuestionDto(Question q) {
+        return toQuestionDto(q, SourcePages.load(contentRepository,
+                q.getSourceMaterial() == null ? null : q.getSourceMaterial().getId()));
+    }
+
+    private QuestionDto toQuestionDto(Question q, SourcePages pages) {
         String qualityTag = "MANUALLY_REVIEWED".equals(q.getQuestionStatus())
                 ? "Đã rà soát thủ công"
                 : (q.getReferenceExcerpt() != null && !q.getReferenceExcerpt().isBlank() ? "Độ chính xác cao" : "Cần rà soát");
@@ -1274,7 +1336,7 @@ public class AiQuestionService {
                 .explanation(q.getExplanation())
                 .difficulty(q.getDifficulty())
                 .referenceExcerpt(q.getReferenceExcerpt())
-                .referencePage(q.getReferencePage())
+                .referencePage(pages.locate(q.getReferenceExcerpt()))
                 .displayOrder(q.getDisplayOrder())
                 .questionStatus(q.getQuestionStatus())
                 .qualityTag(qualityTag)

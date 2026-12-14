@@ -785,7 +785,7 @@ table.tt td:first-child{border-left:0;text-align:center;vertical-align:middle;ba
               <div class="fl"><label>Học liệu nguồn</label><select id="aiSrc"></select></div>
               <div class="fl"><label>Phạm vi nội dung</label><select id="aiScope"></select></div>
               <div class="fl"><label>Dạng câu hỏi</label><div class="chips"><button type="button" class="chip on" data-ty="mc">Trắc nghiệm</button><button type="button" class="chip on" data-ty="tf">Đúng / Sai</button></div></div>
-              <div class="row2"><div class="fl"><label>Số lượng</label><input id="aiNum" type="number" min="1" max="20" value="10"></div>
+              <div class="row2"><div class="fl"><label for="aiNum">Số lượng (1–250)</label><input id="aiNum" type="number" min="1" max="250" value="10"></div>
                 <div class="fl"><label for="aiLv">Độ khó</label><select id="aiLv"><option value="EASY">Dễ</option><option value="MEDIUM" selected>Trung bình</option><option value="HARD">Khó</option></select></div></div>
               <div class="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/></svg><div><b>AI sẽ bám sát học liệu</b>Câu hỏi có đáp án, giải thích và tham chiếu nguồn.</div></div>
               <button class="btn-primary w" id="aiGen" type="button">Tạo câu hỏi bằng AI</button>
@@ -1571,7 +1571,7 @@ document.addEventListener("DOMContentLoaded", async function () {
         name: item.title,
         ext: (item.fileExtension || "").toLowerCase(),
         size: fmtSize(item.fileSizeBytes || 0),
-        pages: 0,
+        pages: item.pageCount || 0,
         date: item.uploadedAt ? new Date(item.uploadedAt) : new Date(),
         status: item.processingStatus === "COMPLETED" ? "done" : "wait",
         color: index % 4
@@ -1672,7 +1672,9 @@ document.addEventListener("DOMContentLoaded", async function () {
         $("materialViewTitle").textContent = content.title || material.name;
         $("materialViewContent").textContent =
           content.extractedText && content.extractedText.trim()
-            ? content.extractedText
+            ? (content.extractedText.startsWith("\f")
+                ? content.extractedText.split("\f").slice(1).map((page,i)=>'— Trang PDF '+(i+1)+' —\n'+page).join("\n\n")
+                : content.extractedText)
             : "Học liệu này chưa có nội dung trích xuất.";
       })
       .catch(error => {
@@ -1885,7 +1887,7 @@ document.addEventListener("DOMContentLoaded", async function () {
       q.content,
       options.map(o=>o.content),
       Math.max(correct,0),
-      (q.explanation||"Không có giải thích.")+(q.referenceExcerpt?"<br><b>Nguồn:</b> "+q.referenceExcerpt:""),
+      (q.explanation||"Không có giải thích.")+(q.referenceExcerpt?"<br><b>"+sourceLabel(q)+":</b> "+esc(q.referenceExcerpt):""),
       q.referenceExcerpt||""
     ];
   };
@@ -1933,7 +1935,9 @@ document.addEventListener("DOMContentLoaded", async function () {
   }
   function refreshScope(){
     const m=materials.find(x=>x.id==$("aiSrc").value), p=m&&m.pages;
-    $("aiScope").innerHTML= p ? `<option>Toàn bộ tài liệu (${p} trang)</option><option>Nửa đầu (trang 1–${Math.ceil(p/2)})</option><option>Nửa sau (trang ${Math.ceil(p/2)+1}–${p})</option>` : "<option>Toàn bộ tài liệu</option>";
+    $("aiScope").innerHTML = p > 1
+      ? `<option>Toàn bộ tài liệu (${p} trang)</option><option>Nửa đầu (trang 1–${Math.ceil(p/2)})</option><option>Nửa sau (trang ${Math.ceil(p/2)+1}–${p})</option>`
+      : "<option>Toàn bộ tài liệu</option>";
   }
   $("aiSrc").addEventListener("change",refreshScope);
   document.querySelectorAll(".chip[data-ty]").forEach(c=>c.addEventListener("click",()=>{
@@ -1946,20 +1950,21 @@ document.addEventListener("DOMContentLoaded", async function () {
     const m=materials.find(x=>x.id==$("aiSrc").value); if(!m) return toast("Vui lòng chọn học liệu đã xử lý");
     const types=[...document.querySelectorAll(".chip[data-ty].on")].map(c=>c.dataset.ty);
     const n=$("aiNum").valueAsNumber;
-    if(!Number.isInteger(n)||n<1||n>20){
+    if(!Number.isInteger(n)||n<1||n>250){
       $("aiNum").focus();
-      toast("Hãy nhập số nguyên từ 1 đến 20 câu.");
+      toast("Hãy nhập số nguyên từ 1 đến 250 câu.");
       return;
     }
     const btn=$("aiGen"); btn.disabled=true; btn.textContent="AI đang tạo câu hỏi...";
     $("aiList").innerHTML='<div class="empty-r"><b>Đang phân tích học liệu...</b>Vui lòng chờ trong giây lát.</div>';
     try {
       const selectedType=types.includes("tf")&&!types.includes("mc")?"TRUE_FALSE":"MULTIPLE_CHOICE";
-      const response=await requestApi("/api/ai/questions/generate",{
+      const background=n>10;
+      let response=await requestApi("/api/ai/questions/generate"+(background?"-async":""),{
         method:"POST",
         body:JSON.stringify({
           learningMaterialId:m.id,
-          contentScope:"FULL_DOCUMENT",
+          contentScope:["FULL_DOCUMENT","FIRST_HALF","SECOND_HALF"][$("aiScope").selectedIndex],
           scopeDescription:$("aiScope").value,
           questionType:selectedType,
           questionCount:n,
@@ -1967,12 +1972,30 @@ document.addEventListener("DOMContentLoaded", async function () {
           setTitle:"Ôn tập "+m.name
         })
       });
+      if(background){
+        const job=response.data;
+        const started=Date.now();
+        for(;;){
+          const seconds=Math.round((Date.now()-started)/1000);
+          $("aiMeta").textContent="Đang tạo "+n+" câu theo từng nhóm · "+seconds+" giây";
+          if(seconds>1800) throw new Error("Đã hết thời gian chờ tạo câu hỏi.");
+          await new Promise(resolve=>setTimeout(resolve,4000));
+          const status=(await requestApi("/api/ai/generation-requests/"+job)).data;
+          if(status.status==="FAILED") throw new Error(status.errorMessage||"Tạo câu hỏi thất bại.");
+          if(status.status==="COMPLETED" && status.questionSetId){
+            response=await requestApi("/api/ai/question-sets/"+status.questionSetId);
+            break;
+          }
+        }
+      }
       if(!response.data || !Array.isArray(response.data.questions) || !response.data.questions.length){
         throw new Error("AI không trả về câu hỏi hợp lệ.");
       }
       cur={id:response.data.id,name:response.data.title,qs:response.data.questions,saved:false};
       renderCur();
-      toast(response.message||"Đã tạo bộ câu hỏi bằng AI");
+      const warning=response.data.warningMessage;
+      if(warning) $("aiMeta").textContent=warning;
+      toast(warning||response.message||"Đã tạo bộ câu hỏi bằng AI");
     } catch(error){
       $("aiList").innerHTML='<div class="empty-r"><b>Không thể tạo câu hỏi</b>'+esc(error.message)+"</div>";
       $("aiMeta").textContent="Tạo câu hỏi thất bại";
@@ -1986,6 +2009,10 @@ document.addEventListener("DOMContentLoaded", async function () {
     return option.optionLabel||String.fromCharCode(65+index);
   }
 
+  function sourceLabel(q){
+    return q.referencePage ? "Nguồn · Trang PDF "+Number(q.referencePage) : "Nguồn · Chưa xác định được trang";
+  }
+
   function qHTML(q,i,preview=false){
     const difficulty=QUESTION_DIFFICULTY_LABELS.get(q.difficulty)||"Chưa xác định";
     const ops=questionOptions(q).map((option,index)=>{
@@ -1996,7 +2023,7 @@ document.addEventListener("DOMContentLoaded", async function () {
     const actions=preview?"":`<span class="sp"></span>
       <button type="button" data-a="edit" aria-label="Sửa câu hỏi ${i+1}">${ICO_E} Sửa</button>
       <button type="button" data-a="regen" aria-label="Tạo lại câu hỏi ${i+1}">${ICO_R} Tạo lại</button>`;
-    const source=q.referenceExcerpt ? `<p>Nguồn${q.referencePage ? ` · Trang ${esc(q.referencePage)}` : ""}: ${esc(q.referenceExcerpt)}</p>` : "";
+    const source=q.referenceExcerpt ? `<p>${sourceLabel(q)}: ${esc(q.referenceExcerpt)}</p>` : "";
     return `<div class="q" data-i="${i}"><div class="q-h"><b>${preview?"CÂU MỚI":`CÂU ${i+1}`}</b><span class="lv">${difficulty}</span>${actions}</div>
       <div class="q-t">${esc(q.content)}</div><div class="ops">${ops}</div>
       <details><summary>Xem giải thích &amp; nguồn tham chiếu</summary><p style="margin-top:8px">${esc(q.explanation||"Không có giải thích.")}</p>${source}</details></div>`;
@@ -2239,7 +2266,7 @@ document.addEventListener("DOMContentLoaded", async function () {
           yourAnswer:item.yourAnswer,
           correctAnswer:item.correctAnswer,
           explanation:item.explanation,
-          referenceExcerpt:item.referenceExcerpt,
+          referenceExcerpt:item.referenceExcerpt, referencePage:item.referencePage,
           options:item.options||[]
         };
       });
@@ -2384,7 +2411,7 @@ document.addEventListener("DOMContentLoaded", async function () {
       <b>${result.isCorrect?"Chính xác!":"Chưa chính xác, hãy ghi nhớ đáp án đúng."}</b>
       <div>Đáp án đúng: <strong>${esc(result.correctAnswer||item.correctAnswer||"Chưa có đáp án")}</strong></div>
       ${result.explanation||item.explanation?`<div class="review-explanation">${esc(result.explanation||item.explanation)}</div>`:""}
-      ${result.referenceExcerpt||item.referenceExcerpt?`<div class="review-explanation"><b>Nguồn:</b> ${esc(result.referenceExcerpt||item.referenceExcerpt)}</div>`:""}
+      ${result.referenceExcerpt||item.referenceExcerpt?`<div class="review-explanation"><b>${sourceLabel(result.referenceExcerpt?result:item)}:</b> ${esc(result.referenceExcerpt||item.referenceExcerpt)}</div>`:""}
     </div>`:"";
     let actions="";
     if(!result){
@@ -2677,7 +2704,7 @@ document.addEventListener("DOMContentLoaded", async function () {
     qb.innerHTML=`<div class="qbar"><h2>Kết quả: ${esc(a.name)}</h2></div><div class="big">${score.toFixed(1)}</div><div class="res-s">${a.ok}/${a.total} câu đúng</div>
       ${(a.details||[]).map((d,i)=>`<div class="q" style="margin:0 0 10px"><div class="q-t"><b>Câu ${i+1}.</b> ${esc(d.questionContent)}</div>
       <div class="ops"><div class="op ${d.isCorrect?"ok":"bad"}">${esc(d.selectedOptionText||"Chưa chọn đáp án")}${d.isCorrect?"<em>✓</em>":""}</div></div>
-      <details><summary>Giải thích &amp; đáp án đúng</summary><p style="margin-top:6px"><b>Đáp án:</b> ${esc(d.correctAnswerText||"")}<br>${esc(d.explanation||"Không có giải thích.")}<br><b>Nguồn:</b> ${esc(d.referenceExcerpt||"Không có")}</p></details></div>`).join("")}
+      <details><summary>Giải thích &amp; đáp án đúng</summary><p style="margin-top:6px"><b>Đáp án:</b> ${esc(d.correctAnswerText||"")}<br>${esc(d.explanation||"Không có giải thích.")}<br><b>${sourceLabel(d)}:</b> ${esc(d.referenceExcerpt||"Không có")}</p></details></div>`).join("")}
       <div class="qnav" style="justify-content:space-between">${reviewAction}<button class="btn-submit" id="qClose">Đóng</button></div>`;
   }
   function showResult(a){

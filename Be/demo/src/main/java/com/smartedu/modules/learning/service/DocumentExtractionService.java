@@ -22,10 +22,25 @@ public class DocumentExtractionService {
             try (PDDocument document =
                      Loader.loadPDF(input.readAllBytes())) {
 
-                PDFTextStripper stripper =
-                    new PDFTextStripper();
+                // One separator before every physical page, including empty pages.
+                class PagedText extends PDFTextStripper {
+                    int lastPage;
+                    @Override
+                    protected void startPage(org.apache.pdfbox.pdmodel.PDPage page) throws java.io.IOException {
+                        int number = getCurrentPageNo();
+                        getOutput().write("\f".repeat(number - lastPage));
+                        lastPage = number;
+                        super.startPage(page);
+                    }
 
-                return stripper.getText(document);
+                    @Override
+                    protected void writeString(String text) throws java.io.IOException {
+                        super.writeString(text.replace('\f', ' '));
+                    }
+                }
+                PagedText stripper = new PagedText();
+                String text = stripper.getText(document);
+                return text + "\f".repeat(document.getNumberOfPages() - stripper.lastPage);
             }
         }
 
@@ -36,7 +51,7 @@ public class DocumentExtractionService {
                  XWPFWordExtractor extractor =
                      new XWPFWordExtractor(document)) {
 
-                return extractor.getText();
+                return extractor.getText().replace('\f', ' ');
             }
         }
 

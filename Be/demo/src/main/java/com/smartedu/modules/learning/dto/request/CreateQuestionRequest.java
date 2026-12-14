@@ -17,7 +17,7 @@ public record CreateQuestionRequest(
 
     @NotNull(message = "Vui lòng nhập số lượng câu hỏi")
     @Min(value = 1, message = "Số lượng tối thiểu là 1")
-    @Max(value = 50, message = "Số lượng tối đa là 50")
+    @Max(value = 250, message = "Số lượng tối đa là 250")
     Integer questionCount,
 
     @NotBlank(message = "Vui lòng chọn độ khó")
