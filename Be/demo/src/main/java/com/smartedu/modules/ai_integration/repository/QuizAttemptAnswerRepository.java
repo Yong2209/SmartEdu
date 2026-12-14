@@ -20,6 +20,7 @@ public interface QuizAttemptAnswerRepository extends JpaRepository<QuizAttemptAn
             JOIN FETCH qtq.question q
             WHERE att.user.id = :userId
               AND att.attemptStatus = 'SUBMITTED'
+              AND qs.setStatus <> 'DELETED'
               AND (a.isCorrect = false OR a.isCorrect IS NULL)
               AND (:quizTestId IS NULL OR qt.id = :quizTestId)
               AND (:questionSetId IS NULL OR qs.id = :questionSetId)

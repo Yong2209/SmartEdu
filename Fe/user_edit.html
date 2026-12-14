@@ -2188,10 +2188,34 @@ document.addEventListener("DOMContentLoaded", async function () {
     finally{$("aiSave").disabled=false;}
   });
 
+  function confirmSetDeletion(set){
+    const dialog=document.createElement("dialog");
+    dialog.className="modal";
+    dialog.style.cssText="margin:auto;border:none;width:min(440px,92vw);color:#182137";
+    dialog.setAttribute("aria-labelledby","deleteSetTitle");
+    dialog.innerHTML=`<form method="dialog">
+      <h2 id="deleteSetTitle" style="font-size:20px">Xóa bộ câu hỏi?</h2>
+      <p style="margin:16px 0;overflow-wrap:anywhere"><strong></strong></p>
+      <p style="line-height:1.6">Các câu sai của bộ này cũng sẽ bị xóa khỏi danh sách ôn tập và các phiên đang học. Điểm và lịch sử làm bài vẫn được giữ lại.</p>
+      <div style="display:flex;justify-content:flex-end;gap:12px;margin-top:22px">
+        <button class="btn-outline" value="cancel" autofocus>Hủy</button>
+        <button class="btn-primary" style="background:#b91c1c;color:white" value="delete">Xóa bộ câu hỏi</button>
+      </div></form>`;
+    dialog.querySelector("strong").textContent=set.name+" ("+set.qs.length+" câu)";
+    document.body.append(dialog);
+    return new Promise(resolve=>{
+      dialog.onclose=()=>{
+        dialog.remove();
+        resolve(dialog.returnValue==="delete");
+      };
+      dialog.showModal();
+    });
+  }
+
   function renderSets(){
     $("setGrid").innerHTML=savedSets.length?savedSets.map((s,i)=>{const c=SET_COL[i%4];return `
      <article class="box set" data-id="${s.id}"><div class="set-ic" style="background:${c[0]};color:${c[1]}">${ICO_DOC}</div>
-      <div class="card-more"><button type="button" class="more-btn">•••</button><div class="more-pop"><button type="button" class="rn">Đổi tên</button></div></div>
+      <div class="card-more"><button type="button" class="more-btn" aria-label="Tùy chọn bộ câu hỏi">•••</button><div class="more-pop"><button type="button" class="rn">Đổi tên</button><button type="button" class="del delete-set" style="color:#b91c1c">Xóa bộ câu hỏi</button></div></div>
       <h3>${esc(s.name)}</h3><p>${s.qs.length} câu · Đã lưu ${fmtDate(s.date)}</p>
       <div class="acts"><button class="btn-outline view" type="button">Xem lại</button><button class="btn-primary s2 prac" type="button">Tự luyện</button></div></article>`;}).join(""):'<div class="empty">Chưa có bộ câu hỏi nào được lưu.</div>';
   }
@@ -2200,6 +2224,28 @@ document.addEventListener("DOMContentLoaded", async function () {
     const card=e.target.closest(".set"); if(!card) return;
     const s=savedSets.find(x=>x.id==card.dataset.id);
     if(e.target.closest(".more-btn")){e.stopPropagation();const bx=card.querySelector(".card-more"),w=bx.classList.contains("open");document.querySelectorAll(".card-more.open").forEach(x=>x.classList.remove("open"));bx.classList.toggle("open",!w);}
+    else if(e.target.closest(".delete-set")){
+      card.querySelector(".card-more").classList.remove("open");
+      if(!s || !await confirmSetDeletion(s)) return;
+      const menu=card.querySelector(".more-btn");
+      menu.disabled=true;
+      try{
+        const response=await requestApi("/api/ai/question-sets/"+s.id,{method:"DELETE"});
+        savedSets=savedSets.filter(x=>x.id!==s.id);
+        wrongList=wrongList.filter(x=>x.questionSetId!==s.id);
+        if(cur?.id===s.id){cur=null;renderCur();}
+        $("savedCnt").textContent=savedSets.length;
+        renderSets();
+        renderWrong();
+        $("prSet").querySelector('option[value="'+s.id+'"]')?.remove();
+        updSum();
+        await refreshResumeReviewButton();
+        toast(response.message||"Đã xóa bộ câu hỏi.");
+      }catch(error){
+        menu.disabled=false;
+        toast(error.message||"Không thể xóa bộ câu hỏi.");
+      }
+    }
     else if(e.target.closest(".rn")){
       const n=await askName("Tên mới:",s.name);
       if(n&&n.trim()){

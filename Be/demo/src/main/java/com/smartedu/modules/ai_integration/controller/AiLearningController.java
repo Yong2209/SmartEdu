@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -136,6 +137,12 @@ public class AiLearningController {
     }
 
     // PB15: Save personal question set
+    @DeleteMapping("/question-sets/{setId}")
+    public ApiResponse<Void> deleteSavedSet(@PathVariable Long setId) {
+        quizService.deleteSavedSet(getCurrentUser(), setId);
+        return ApiResponse.success(null, "Đã xóa bộ câu hỏi và các câu ôn tập liên quan.");
+    }
+
     @PostMapping("/question-sets/{setId}/save")
     public ApiResponse<QuestionSetResponse> saveQuestionSet(@PathVariable Long setId,
                                                             @Valid @RequestBody SaveQuestionSetRequest req) {

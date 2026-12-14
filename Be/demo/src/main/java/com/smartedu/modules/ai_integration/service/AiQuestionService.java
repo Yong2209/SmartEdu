@@ -219,6 +219,7 @@ public class AiQuestionService {
             throw new BusinessException("Bạn không có quyền xem yêu cầu tạo câu hỏi này.", HttpStatus.FORBIDDEN);
         }
         Long setId = questionSetRepository.findByGenerationRequestId(req.getId())
+                .filter(set -> !set.isDeleted())
                 .map(QuestionSet::getId)
                 .orElse(null);
         return GenerationStatusResponse.builder()
@@ -246,6 +247,7 @@ public class AiQuestionService {
         if ("COMPLETED".equalsIgnoreCase(existing.getStatus())) {
             QuestionSet qs = questionSetRepository.findByGenerationRequestId(existing.getId())
                     .orElseThrow(() -> new BusinessException("Yêu cầu đã hoàn thành nhưng không tìm thấy bộ câu hỏi.", HttpStatus.NOT_FOUND));
+            requireAvailable(qs);
             return toSetResponse(qs, existing.getQuestionCount());
         }
 
@@ -264,6 +266,7 @@ public class AiQuestionService {
     public QuestionDto getQuestionDetail(User user, Long questionId) {
         Question q = questionRepository.findById(questionId)
                 .orElseThrow(() -> new BusinessException("Không tìm thấy câu hỏi.", HttpStatus.NOT_FOUND));
+        requireAvailable(q.getQuestionSet());
         if (!q.getQuestionSet().getUser().getId().equals(user.getId())) {
             throw new BusinessException("Bạn không có quyền truy cập câu hỏi này.", HttpStatus.FORBIDDEN);
         }
@@ -275,6 +278,7 @@ public class AiQuestionService {
         Question q = questionRepository.findByIdForUpdate(questionId)
                 .orElseThrow(() -> new BusinessException("Không tìm thấy câu hỏi.", HttpStatus.NOT_FOUND));
 
+        requireAvailable(q.getQuestionSet());
         if (!q.getQuestionSet().getUser().getId().equals(user.getId())) {
             throw new BusinessException("Bạn không có quyền chỉnh sửa câu hỏi này.", HttpStatus.FORBIDDEN);
         }
@@ -379,6 +383,7 @@ public class AiQuestionService {
     public QuestionDto confirmRegenerate(User user, Long questionId, Long previewQuestionId) {
         Question oldQ = questionRepository.findByIdForUpdate(questionId)
                 .orElseThrow(() -> new BusinessException("Không tìm thấy câu hỏi gốc.", HttpStatus.NOT_FOUND));
+        requireAvailable(oldQ.getQuestionSet());
         if (!oldQ.getQuestionSet().getUser().getId().equals(user.getId())) {
             throw new BusinessException("Bạn không có quyền xác nhận thay thế câu hỏi này.", HttpStatus.FORBIDDEN);
         }
@@ -403,6 +408,7 @@ public class AiQuestionService {
     public QuestionDto rejectRegenerate(User user, Long questionId, Long previewQuestionId) {
         Question oldQ = questionRepository.findByIdForUpdate(questionId)
                 .orElseThrow(() -> new BusinessException("Không tìm thấy câu hỏi gốc.", HttpStatus.NOT_FOUND));
+        requireAvailable(oldQ.getQuestionSet());
         if (!oldQ.getQuestionSet().getUser().getId().equals(user.getId())) {
             throw new BusinessException("Bạn không có quyền thao tác câu hỏi này.", HttpStatus.FORBIDDEN);
         }
@@ -468,7 +474,7 @@ public class AiQuestionService {
         } else {
             sets = questionSetRepository.findByUserIdOrderByCreatedAtDesc(user.getId());
         }
-        return sets.stream().map(qs -> toSetResponse(qs, null)).toList();
+        return sets.stream().filter(qs -> !qs.isDeleted()).map(qs -> toSetResponse(qs, null)).toList();
     }
 
     @Transactional(readOnly = true)
@@ -483,7 +489,14 @@ public class AiQuestionService {
         if (!qs.getUser().getId().equals(user.getId())) {
             throw new BusinessException("Bạn không có quyền truy cập bộ câu hỏi này.", HttpStatus.FORBIDDEN);
         }
+        requireAvailable(qs);
         return qs;
+    }
+
+    private void requireAvailable(QuestionSet set) {
+        if (set.isDeleted()) {
+            throw new BusinessException("Bộ câu hỏi đã bị xóa.", HttpStatus.NOT_FOUND);
+        }
     }
 
     private record PreparedGeneration(
@@ -661,6 +674,7 @@ public class AiQuestionService {
     private PreparedRegeneration prepareRegeneration(User user, Long questionId, RegenerateQuestionRequest req) {
         Question oldQ = questionRepository.findById(questionId)
                 .orElseThrow(() -> new BusinessException("Không tìm thấy câu hỏi.", HttpStatus.NOT_FOUND));
+        requireAvailable(oldQ.getQuestionSet());
         if (!oldQ.getQuestionSet().getUser().getId().equals(user.getId())) {
             throw new BusinessException("Bạn không có quyền thao tác câu hỏi này.", HttpStatus.FORBIDDEN);
         }

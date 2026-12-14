@@ -69,6 +69,33 @@ public class QuizService {
     private final QuizCitations citations;
 
     @Transactional
+    public void deleteSavedSet(User user, Long setId) {
+        QuestionSet set = questionSetRepository.findByIdAndUserId(setId, user.getId())
+                .orElseThrow(() -> new BusinessException("Không tìm thấy bộ câu hỏi.", HttpStatus.NOT_FOUND));
+        if (set.isDeleted()) return;
+        if (!"SAVED".equals(set.getSetStatus())) {
+            throw new BusinessException("Chỉ có thể xóa bộ câu hỏi đã lưu.");
+        }
+        // Retain submitted quiz snapshots and scores. Remove only this set's review items.
+        set.setSetStatus("DELETED");
+        for (ReviewSession session : reviewSessionRepository
+                .findDistinctByUserIdAndItemsQuestionQuestionSetId(user.getId(), setId)) {
+            session.getItems().removeIf(item -> setId.equals(item.getQuestion().getQuestionSet().getId()));
+            if (session.getItems().isEmpty()) {
+                reviewSessionRepository.delete(session);
+            } else {
+                if (session.getSourceQuestionSet() != null && setId.equals(session.getSourceQuestionSet().getId())) {
+                    session.setSourceQuestionSet(null);
+                }
+                if (session.getItems().stream().allMatch(item -> "MASTERED".equals(item.getReviewStatus()))) {
+                    session.setSessionStatus("COMPLETED");
+                    if (session.getEndedAt() == null) session.setEndedAt(LocalDateTime.now());
+                }
+            }
+        }
+    }
+
+    @Transactional
     public Map<String, Object> createAndStartQuiz(User user, CreateQuizRequest req) {
         if (req.getDurationMinutes() == null
                 || req.getDurationMinutes() < MIN_DURATION_MINUTES
@@ -81,6 +108,7 @@ public class QuizService {
         if (!qs.getUser().getId().equals(user.getId())) {
             throw new BusinessException("Bạn không có quyền tạo bài kiểm tra từ bộ câu hỏi này.", HttpStatus.FORBIDDEN);
         }
+        if (qs.isDeleted()) throw new BusinessException("Bộ câu hỏi đã bị xóa.", HttpStatus.NOT_FOUND);
         if ("DRAFT".equalsIgnoreCase(qs.getSetStatus())) {
             throw new BusinessException("Vui lòng lưu bộ câu hỏi vào tài khoản trước khi tạo bài kiểm tra.");
         }
@@ -263,6 +291,9 @@ public class QuizService {
             throw new BusinessException("Bài kiểm tra chưa được nộp.");
         }
 
+        if (attempt.getQuizTest().getQuestionSet().isDeleted()) {
+            throw new BusinessException("Bộ câu hỏi đã bị xóa.", HttpStatus.NOT_FOUND);
+        }
         List<QuizAttemptAnswer> wrongAnswers = attempt.getAnswers().stream()
                 .filter(a -> !Boolean.TRUE.equals(a.getIsCorrect()))
                 .sorted(Comparator.comparingInt(a -> a.getQuizTestQuestion().getDisplayOrder()))
@@ -411,6 +442,9 @@ public class QuizService {
         ReviewSessionItem item = reviewSessionItemRepository.findByIdAndReviewSessionId(itemId, sessionId)
                 .orElseThrow(() -> new BusinessException("Không tìm thấy câu hỏi trong phiên ôn tập.", HttpStatus.NOT_FOUND));
 
+        if (item.getQuestion().getQuestionSet().isDeleted()) {
+            throw new BusinessException("Câu hỏi không còn trong phiên ôn tập.", HttpStatus.NOT_FOUND);
+        }
         if (req == null || (req.getSelectedOptionId() == null && (req.getAnswerText() == null || req.getAnswerText().isBlank()))) {
             throw new BusinessException("Vui lòng chọn hoặc nhập câu trả lời.");
         }

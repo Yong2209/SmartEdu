@@ -67,4 +67,8 @@ public class QuestionSet {
     @OrderBy("displayOrder ASC")
     @Builder.Default
     private List<Question> questions = new ArrayList<>();
+
+    public boolean isDeleted() {
+        return "DELETED".equals(setStatus);
+    }
 }
