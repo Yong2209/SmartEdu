@@ -1963,11 +1963,10 @@ document.addEventListener("DOMContentLoaded", async function () {
       return;
     }
     const btn=$("aiGen"); btn.disabled=true; btn.textContent="AI đang tạo câu hỏi...";
-    $("aiList").innerHTML='<div class="empty-r"><b>Đang tạo và kiểm tra câu hỏi…</b>Nếu câu trả lời chưa đúng định dạng, SmartEdu sẽ tự thử lại tối đa 2 lần.</div>';
+    $("aiList").innerHTML='<div class="empty-r"><b>Đang tạo và kiểm tra câu hỏi…</b>Nếu AI phản hồi quá chậm hoặc sai định dạng, SmartEdu sẽ tự thử lại tối đa 2 lần.</div>';
     try {
 
-      const background=n>10;
-      let response=await requestApi("/api/ai/questions/generate"+(background?"-async":""),{
+      const jobResponse=await requestApi("/api/ai/questions/generate-async",{
         method:"POST",
         body:JSON.stringify({
           learningMaterialId:m.id,
@@ -1979,20 +1978,19 @@ document.addEventListener("DOMContentLoaded", async function () {
           setTitle:"Ôn tập "+m.name
         })
       });
-      if(background){
-        const job=response.data;
-        const started=Date.now();
-        for(;;){
-          const seconds=Math.round((Date.now()-started)/1000);
-          $("aiMeta").textContent="Đang tạo "+n+" câu theo từng nhóm · "+seconds+" giây";
-          if(seconds>1800) throw new Error("Đã hết thời gian chờ tạo câu hỏi.");
-          await new Promise(resolve=>setTimeout(resolve,4000));
-          const status=(await requestApi("/api/ai/generation-requests/"+job)).data;
-          if(status.status==="FAILED") throw new Error(status.errorMessage||"Tạo câu hỏi thất bại.");
-          if(status.status==="COMPLETED" && status.questionSetId){
-            response=await requestApi("/api/ai/question-sets/"+status.questionSetId);
-            break;
-          }
+      let response;
+      const job=jobResponse.data;
+      const started=Date.now();
+      for(;;){
+        const seconds=Math.round((Date.now()-started)/1000);
+        $("aiMeta").textContent="Đang tạo "+n+" câu · "+seconds+" giây";
+        if(seconds>1800) throw new Error("Đã hết thời gian chờ tạo câu hỏi.");
+        await new Promise(resolve=>setTimeout(resolve,3000));
+        const status=(await requestApi("/api/ai/generation-requests/"+job)).data;
+        if(status.status==="FAILED") throw new Error(status.errorMessage||"Tạo câu hỏi thất bại.");
+        if(status.status==="COMPLETED" && status.questionSetId){
+          response=await requestApi("/api/ai/question-sets/"+status.questionSetId);
+          break;
         }
       }
       if(!response.data || !Array.isArray(response.data.questions) || !response.data.questions.length){

@@ -79,6 +79,7 @@ class AiPageAndBatchTest {
         }
         @Override protected String invokeGeminiHttp(String prompt) throws Exception {
             String text = replies.get(calls++);
+            if (text.equals("timeout")) throw new java.net.http.HttpTimeoutException("timeout");
             if (text.equals("blocked")) return "{\"promptFeedback\":{\"blockReason\":\"SAFETY\"}}";
             return new ObjectMapper().writeValueAsString(Map.of("candidates", List.of(Map.of(
                     "content", Map.of("parts", List.of(Map.of("text", text)))))));
@@ -107,6 +108,13 @@ class AiPageAndBatchTest {
         assertThatThrownBy(() -> service.generateBatches("source",oneQuestion()))
                 .hasMessageContaining("3 lần").hasMessageContaining("giảm số câu")
                 .hasMessageNotContaining("secret").hasMessageNotContaining("Unexpected");
+        assertThat(service.calls).isEqualTo(3);
+    }
+
+    @Test void timeoutAndMalformedResponseShareTheSameRetryLimit() {
+        var service = new Responses("timeout","bad","timeout");
+        assertThatThrownBy(() -> service.generateBatches("source",oneQuestion()))
+                .isInstanceOf(java.net.http.HttpTimeoutException.class);
         assertThat(service.calls).isEqualTo(3);
     }
 

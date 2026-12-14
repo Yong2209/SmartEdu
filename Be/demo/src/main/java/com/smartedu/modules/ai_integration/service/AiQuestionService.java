@@ -166,7 +166,7 @@ public class AiQuestionService {
             throw e;
         } catch (HttpTimeoutException e) {
             long elapsed = System.currentTimeMillis() - startMs;
-            String msg = "Dịch vụ AI phản hồi quá thời gian cho phép. Vui lòng thử lại.";
+            String msg = "AI phản hồi quá thời gian chờ sau 3 lần thử. Hãy giảm số câu hoặc thử lại sau ít phút.";
             inNewTransaction(() -> {
                 markGenerationFailed(user, prepared.requestId(), msg, elapsed, "AI_TIMEOUT");
                 return null;
@@ -356,7 +356,7 @@ public class AiQuestionService {
             throw e;
         } catch (HttpTimeoutException e) {
             long elapsed = System.currentTimeMillis() - startMs;
-            String msg = "Dịch vụ AI phản hồi quá thời gian khi tạo lại câu hỏi. Câu hỏi cũ vẫn được giữ nguyên.";
+            String msg = "AI phản hồi quá thời gian sau 3 lần thử. Vui lòng thử lại sau ít phút.";
             inNewTransaction(() -> {
                 logRegenerationFailure(user, prep.generationRequestId(), msg, elapsed, "AI_TIMEOUT");
                 return null;
@@ -995,13 +995,15 @@ public class AiQuestionService {
                 context, questionCount, questionType, difficulty,
                 contentScope, scopeDescription, avoidContents, additionalRequirement);
 
-        // Retry only the malformed batch, outside persistence and without replaying completed batches.
+        // Retry only the affected batch, outside persistence and without replaying completed batches.
         for (int attempt = 1; attempt <= 3; attempt++) {
             if (attempt > 1) Thread.sleep(500L * (attempt - 1));
-            String responseBody = invokeGeminiHttp(prompt);
             try {
+                String responseBody = invokeGeminiHttp(prompt);
                 var items = parseGeminiResponse(responseBody, pages, questionType, difficulty, avoidContents);
                 if (!items.isEmpty()) return items;
+            } catch (HttpTimeoutException timeout) {
+                if (attempt == 3) throw timeout;
             } catch (com.fasterxml.jackson.core.JsonProcessingException malformed) {
                 // Do not expose raw model responses or fragments of student documents.
             }
@@ -1011,23 +1013,15 @@ public class AiQuestionService {
                 HttpStatus.BAD_GATEWAY);
     }
 
-    private static Map<String, Object> questionSchema() {
-        var text = Map.of("type", "STRING");
-        var option = Map.of("type", "OBJECT",
-                "properties", Map.of("label", text, "content", text, "isCorrect", Map.of("type", "BOOLEAN")),
-                "required", List.of("label", "content", "isCorrect"));
-        var fields = Map.of(
-                "questionType", Map.of("type", "STRING", "enum", List.of("MULTIPLE_CHOICE", "TRUE_FALSE")),
-                "content", text, "explanation", text, "referenceExcerpt", text,
-                "difficulty", Map.of("type", "STRING", "enum", List.of("EASY", "MEDIUM", "HARD")),
-                "options", Map.of("type", "ARRAY", "items", option, "minItems", 2, "maxItems", 4));
-        return Map.of("type", "ARRAY", "items", Map.of("type", "OBJECT", "properties", fields,
-                "required", List.of("questionType", "content", "explanation", "referenceExcerpt", "difficulty", "options")));
-    }
-
     protected String invokeGeminiHttp(String prompt) throws Exception {
+        // A nested provider schema can stall generation. Use JSON mode and validate each item locally.
+        Map<String, Object> config = new java.util.HashMap<>();
+        config.put("responseMimeType", "application/json");
+        if (aiModel.startsWith("gemini-3-flash")) {
+            config.put("thinkingConfig", Map.of("thinkingLevel", "minimal"));
+        }
         Map<String, Object> body = Map.of(
-                "generationConfig", Map.of("responseMimeType", "application/json", "responseSchema", questionSchema()),
+                "generationConfig", config,
                 "contents", List.of(Map.of("parts", List.of(Map.of("text", prompt))))
         );
 
