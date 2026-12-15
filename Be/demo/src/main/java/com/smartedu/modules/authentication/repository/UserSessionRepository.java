@@ -23,5 +23,7 @@ public interface UserSessionRepository extends JpaRepository<UserSession, Long> 
     @EntityGraph(attributePaths = {"user", "user.role"})
     Optional<UserSession> findByTokenHash(String tokenHash);
 
+    void deleteByUserId(Long userId);
+
     List<UserSession> findByUserIdOrderByCreatedAtDesc(Long userId);
 }

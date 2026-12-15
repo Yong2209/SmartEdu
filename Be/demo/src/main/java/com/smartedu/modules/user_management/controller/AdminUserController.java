@@ -2,6 +2,7 @@ package com.smartedu.modules.user_management.controller;
 
 import java.util.List;
 
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -43,6 +44,12 @@ public class AdminUserController {
             @Valid @RequestBody AdminUserDtos.CreateRequest request
     ) {
         return ApiResponse.success(adminUserService.create(request), "Đã tạo tài khoản. Người dùng có thể đăng nhập ngay, không cần OTP.");
+    }
+
+    @DeleteMapping("/{id}")
+    public ApiResponse<Void> delete(@PathVariable Long id) {
+        adminUserService.delete(id);
+        return ApiResponse.success(null, "Đã xóa tài khoản. Người dùng có thể đăng ký lại bằng email cũ.");
     }
 
     @PutMapping("/{id}")

@@ -26,8 +26,8 @@ public class AdminDashboardService {
     public AdminDashboardSummary getSummary() {
         adminAccessGuard.requireAdmin();
         return new AdminDashboardSummary(
-                userRepository.count(),
-                userRepository.countByRole_Code("STUDENT"),
+                userRepository.countByAccountStatusNot("DELETED"),
+                userRepository.countByRole_CodeAndAccountStatusNot("STUDENT", "DELETED"),
                 userRepository.countByAccountStatusIgnoreCase("ACTIVE"),
                 userRepository.countByAccountStatusIgnoreCase("PENDING"),
                 courseRepository.count(),

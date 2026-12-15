@@ -16,6 +16,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByUsername(String username);
 
     @EntityGraph(attributePaths = "role")
+    @Query("select u from User u where u.email = ?1 and u.accountStatus <> 'DELETED'")
     Optional<User> findByEmail(String email);
 
     Optional<User> findByStudentCode(String studentCode);
@@ -46,9 +47,12 @@ public interface UserRepository extends JpaRepository<User, Long> {
             String studentCode
     );
 
+    @Query("select u from User u where u.accountStatus <> 'DELETED' order by u.createdAt desc")
     List<User> findAllByOrderByCreatedAtDesc();
 
-    long countByRole_Code(String roleCode);
+    long countByAccountStatusNot(String status);
+
+    long countByRole_CodeAndAccountStatusNot(String roleCode, String status);
 
     long countByAccountStatusIgnoreCase(String accountStatus);
 

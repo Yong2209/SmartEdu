@@ -212,7 +212,10 @@ function renderAccounts() {
       <td><select class="role-select" aria-label="Vai trò ${escapeHtml(account.fullName)}" onchange="updateRole(${Number(account.id)}, this.value)">${roleOptions}</select></td>
       <td><span class="status-pill ${status.cls}">${status.label}</span></td>
       <td>${formatDate(account.createdAt)}</td>
-      <td><div class="row-actions"><button class="btn-outline" type="button" onclick="openAccountDetail(${Number(account.id)})">Chi tiết</button><button class="act-icon-btn" type="button" title="${lockLabel}" aria-label="${lockLabel}" onclick="toggleLock(${Number(account.id)})">${lockIcon}</button><button class="act-icon-btn" type="button" title="Chỉnh sửa tài khoản" aria-label="Chỉnh sửa tài khoản" onclick="openEditAccount(${Number(account.id)})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></div></td>
+      <td><div class="row-actions"><button class="btn-outline" type="button" onclick="openAccountDetail(${Number(account.id)})">Chi tiết</button><button class="act-icon-btn" type="button" title="${lockLabel}" aria-label="${lockLabel}" onclick="toggleLock(${Number(account.id)})">${lockIcon}</button><button class="act-icon-btn" type="button" title="Chỉnh sửa tài khoản" aria-label="Chỉnh sửa tài khoản" onclick="openEditAccount(${Number(account.id)})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+        ${Number(account.id) === Number(sessionUser?.userId ?? sessionUser?.id) ? "" :
+          `<button class="btn-danger-soft" type="button" aria-label="Xóa tài khoản ${escapeHtml(account.email)}" onclick="deleteAccount(${Number(account.id)}, this)">Xóa</button>`}
+      </div></td>
     </tr>`;
   }).join("");
   document.getElementById("tableSummary").textContent = `Hiển thị ${filtered.length.toLocaleString("vi-VN")} trong ${accounts.length.toLocaleString("vi-VN")} tài khoản`;
@@ -271,6 +274,28 @@ async function updateRole(id, roleCode) {
   } catch (error) {
     showApiError(error);
     renderAccounts();
+  }
+}
+
+async function deleteAccount(id, button) {
+  const account = accounts.find(item => item.id === id);
+  if (!account || button.disabled) return;
+  const message = "Xóa tài khoản " + account.fullName + " (" + account.email + ")?\n\n"
+    + "Mọi phiên đăng nhập và mã OTP cũ sẽ bị hủy. Người dùng có thể đăng ký lại bằng email này "
+    + "và nhận OTP mới. Tài khoản mới không kế thừa lịch sử học tập cũ.\n\n"
+    + "Thao tác này không thể hoàn tác trong giao diện quản trị.";
+  if (!window.confirm(message)) return;
+  button.disabled = true;
+  try {
+    const response = await adminApi("/api/admin/users/" + id, { method: "DELETE" });
+    accounts = accounts.filter(item => item.id !== id);
+    renderAccounts();
+    updateAccountSummary();
+    showToast(response.message || "Đã xóa tài khoản.");
+    loadDashboardSummary().catch(showApiError);
+  } catch (error) {
+    button.disabled = false;
+    showApiError(error);
   }
 }
 

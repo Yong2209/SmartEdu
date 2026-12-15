@@ -1,5 +1,7 @@
 package com.smartedu.modules.user_management.service;
 
+import java.time.LocalDateTime;
+import java.util.UUID;
 import java.util.List;
 import java.util.Map;
 
@@ -9,6 +11,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.smartedu.common.exception.BusinessException;
 import com.smartedu.common.security.AdminAccessGuard;
+import com.smartedu.modules.authentication.repository.EmailOtpRepository;
+import com.smartedu.modules.authentication.repository.PasswordResetTokenRepository;
 import com.smartedu.modules.authentication.repository.UserSessionRepository;
 import com.smartedu.modules.authentication.service.RegistrationService;
 import com.smartedu.modules.system_monitoring.service.ActivityLogWriter;
@@ -28,6 +32,8 @@ public class AdminUserService {
     private final RoleRepository roleRepository;
     private final RegistrationService registrationService;
     private final UserSessionRepository userSessionRepository;
+    private final EmailOtpRepository emailOtpRepository;
+    private final PasswordResetTokenRepository resetTokenRepository;
     private final AdminAccessGuard adminAccessGuard;
     private final ActivityLogWriter activityLogWriter;
 
@@ -146,12 +152,43 @@ public class AdminUserService {
         return toResponse(saved);
     }
 
+    @Transactional
+    public void delete(Long userId) {
+        User actor = adminAccessGuard.requireAdmin();
+        if (actor.getId().equals(userId)) {
+            throw new BusinessException("Bạn không thể xóa tài khoản đang đăng nhập.", HttpStatus.CONFLICT);
+        }
+        User user = getUser(userId);
+        userSessionRepository.deleteByUserId(userId);
+        emailOtpRepository.deleteByUserId(userId);
+        resetTokenRepository.deleteByUserId(userId);
+
+        // Keep the original owner ID for historical records. Re-registration creates a separate user.
+        String alias = "deleted-" + UUID.randomUUID();
+        user.setUsername(alias);
+        user.setEmail(alias + "@example.invalid");
+        user.setStudentCode(null);
+        user.setFullName("Tài khoản đã xóa");
+        user.setPhone(null);
+        user.setGender(null);
+        user.setAddress(null);
+        user.setAvatarUrl(null);
+        user.setPasswordHash("!");
+        user.setEmailVerifiedAt(null);
+        user.setAccountStatus("DELETED");
+        user.setLockedAt(LocalDateTime.now());
+        userRepository.save(user);
+        activityLogWriter.record(actor, "ADMIN_USER_DELETED", "USER", userId,
+                Map.of("roleCode", user.getRole().getCode()));
+    }
+
     private boolean contains(String value, String query) {
         return value != null && value.toLowerCase().contains(query);
     }
 
     private User getUser(Long id) {
         return userRepository.findById(id)
+                .filter(user -> !"DELETED".equals(user.getAccountStatus()))
                 .orElseThrow(() -> new BusinessException("Không tìm thấy tài khoản.", HttpStatus.NOT_FOUND));
     }
 

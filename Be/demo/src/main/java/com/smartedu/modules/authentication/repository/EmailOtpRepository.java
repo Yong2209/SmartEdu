@@ -9,6 +9,8 @@ import com.smartedu.modules.authentication.entity.EmailOtp;
 
 public interface EmailOtpRepository extends JpaRepository<EmailOtp, Long> {
 
+    void deleteByUserId(Long userId);
+
     List<EmailOtp> findByUserIdOrderByCreatedAtDesc(Long userId);
 
     Optional<EmailOtp> findTopByUserIdAndUsedAtIsNullOrderByCreatedAtDesc(Long userId);
