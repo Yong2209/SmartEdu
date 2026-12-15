@@ -28,8 +28,8 @@ class AdminProvisionedLoginTest {
     private final EmailVerificationClient mail = mock(EmailVerificationClient.class);
     private final PasswordEncoder passwords = mock(PasswordEncoder.class);
     private final UserSessionRepository sessions = mock(UserSessionRepository.class);
-    private final RegistrationService registration = new RegistrationService(users, roles, codes, passwords, mail, 15, 5, 60);
     private final AuthenticationService auth = new AuthenticationService(users, sessions, passwords, 86400000);
+    private final RegistrationService registration = new RegistrationService(users, roles, codes, passwords, mail, auth, 15, 5, 60);
     private final String email = "login@example.test";
     private final LoginRequest request = new LoginRequest(email, "test-only", false);
 

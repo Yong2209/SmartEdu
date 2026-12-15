@@ -2726,12 +2726,22 @@
                     });
                     setAuthStatus(registerOtpStatus, response.message || "Email đã được xác thực. Bạn có thể đăng nhập.", false);
                     button.textContent = "Đã xác thực";
+                    registerOtpInput.value = "";
                     const resendButton = document.getElementById("resendRegisterOtp");
                     const resendTimer = otpCooldownTimers.get(resendButton);
                     if (resendTimer) clearInterval(resendTimer);
                     otpCooldownTimers.delete(resendButton);
                     resendButton.disabled = true;
                     resendButton.textContent = "Email đã xác thực";
+                    const session = response.data;
+                    if (session?.role === "STUDENT" && session.accessToken) {
+                        try {
+                            saveLogin(session, false);
+                            window.location.replace("user_edit.html");
+                        } catch {
+                            setAuthStatus(registerOtpStatus, "Email đã xác thực. Không thể lưu phiên, vui lòng đăng nhập lại.", true);
+                        }
+                    }
                 } catch (error) {
                     setAuthStatus(registerOtpStatus, error.message || "Không thể xác thực mã OTP.", true);
                 } finally {

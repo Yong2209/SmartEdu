@@ -87,9 +87,11 @@ public class AuthenticationController {
     }
 
     @PostMapping("/verify-email")
-    public ApiResponse<Void> verifyEmail(@Valid @RequestBody VerifyEmailRequest request) {
-        registrationService.verifyEmail(request);
-        return ApiResponse.success(null, "Email đã được xác thực thành công. Bạn có thể đăng nhập.");
+    public ApiResponse<LoginResponse> verifyEmail(@Valid @RequestBody VerifyEmailRequest request) {
+        LoginResponse session = registrationService.verifyEmail(request);
+        return ApiResponse.success(session, session == null
+                ? "Email đã được xác thực thành công. Bạn có thể đăng nhập."
+                : "Xác thực thành công. Đang vào trang sinh viên…");
     }
 
     @PostMapping("/resend-verification")

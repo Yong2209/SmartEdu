@@ -19,6 +19,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query("select u from User u where u.email = ?1 and u.accountStatus <> 'DELETED'")
     Optional<User> findByEmail(String email);
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from User u where u.email = ?1 and u.accountStatus <> 'DELETED'")
+    Optional<User> findForEmailVerification(String email);
+
     Optional<User> findByStudentCode(String studentCode);
 
     // Match the original email, not the current role. Never override an explicit pending status.

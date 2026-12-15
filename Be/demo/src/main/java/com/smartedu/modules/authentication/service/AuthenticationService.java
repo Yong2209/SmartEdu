@@ -71,11 +71,15 @@ public class AuthenticationService {
             user.setAccountStatus("ACTIVE");
         }
 
+        return createSession(user, request.remember());
+    }
+
+    LoginResponse createSession(User user, boolean remember) {
         String accessToken = generateToken();
         LocalDateTime now = LocalDateTime.now();
         boolean admin = "ADMIN".equalsIgnoreCase(user.getRole().getCode());
         LocalDateTime expiresAt = admin ? now.plusHours(2)
-                : request.remember() ? now.plusDays(30) : now.plus(java.time.Duration.ofMillis(expirationMs));
+                : remember ? now.plusDays(30) : now.plus(java.time.Duration.ofMillis(expirationMs));
 
         UserSession session = new UserSession();
         session.setUser(user);

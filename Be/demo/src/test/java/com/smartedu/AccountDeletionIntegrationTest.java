@@ -64,8 +64,14 @@ class AccountDeletionIntegrationTest {
         var second = ArgumentCaptor.forClass(String.class);
         verify(mail).sendOtp(eq(email), second.capture());
         assertThat(users.findById(newId).orElseThrow().getAccountStatus()).isEqualTo("PENDING");
-        registration.verifyEmail(new VerifyEmailRequest(email, second.getValue()));
-        assertThat(auth.login(new LoginRequest(email, request.password(), false)).userId()).isEqualTo(newId);
+        var verified = registration.verifyEmail(new VerifyEmailRequest(email, second.getValue()));
+        assertThat(verified.userId()).isEqualTo(newId);
+        assertThat(verified.role()).isEqualTo("STUDENT");
+        assertThat(verified.accessToken()).isNotBlank();
+        assertThat(sessions.findByUserIdOrderByCreatedAtDesc(newId)).hasSize(1);
+        assertThatThrownBy(() -> registration.verifyEmail(new VerifyEmailRequest(email, second.getValue())))
+                .isInstanceOf(BusinessException.class);
+        assertThat(sessions.findByUserIdOrderByCreatedAtDesc(newId)).hasSize(1);
     }
 
     @Test

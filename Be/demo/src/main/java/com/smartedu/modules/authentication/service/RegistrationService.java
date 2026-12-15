@@ -18,6 +18,7 @@ import com.smartedu.modules.authentication.client.EmailVerificationClient;
 import com.smartedu.modules.authentication.dto.request.RegisterRequest;
 import com.smartedu.modules.authentication.dto.request.ResendVerificationRequest;
 import com.smartedu.modules.authentication.dto.request.VerifyEmailRequest;
+import com.smartedu.modules.authentication.dto.response.LoginResponse;
 import com.smartedu.modules.authentication.dto.response.RegisterResponse;
 import com.smartedu.modules.authentication.entity.EmailOtp;
 import com.smartedu.modules.authentication.repository.EmailOtpRepository;
@@ -37,6 +38,7 @@ public class RegistrationService {
     private final EmailOtpRepository emailOtpRepository;
     private final PasswordEncoder passwordEncoder;
     private final EmailVerificationClient emailClient;
+    private final AuthenticationService authenticationService;
     private final int otpExpirationMinutes;
     private final int maxOtpAttempts;
     private final int otpResendIntervalSeconds;
@@ -47,6 +49,7 @@ public class RegistrationService {
             EmailOtpRepository emailOtpRepository,
             PasswordEncoder passwordEncoder,
             EmailVerificationClient emailClient,
+            AuthenticationService authenticationService,
             @Value("${smartedu.auth.email-otp-expiration-minutes:15}") int otpExpirationMinutes,
             @Value("${smartedu.auth.max-email-otp-attempts:5}") int maxOtpAttempts,
             @Value("${smartedu.auth.otp-resend-interval-seconds:60}") int otpResendIntervalSeconds) {
@@ -55,6 +58,7 @@ public class RegistrationService {
         this.emailOtpRepository = emailOtpRepository;
         this.passwordEncoder = passwordEncoder;
         this.emailClient = emailClient;
+        this.authenticationService = authenticationService;
         this.otpExpirationMinutes = otpExpirationMinutes;
         this.maxOtpAttempts = maxOtpAttempts;
         this.otpResendIntervalSeconds = Math.max(1, otpResendIntervalSeconds);
@@ -152,9 +156,10 @@ public class RegistrationService {
     }
 
     @Transactional(dontRollbackOn = BusinessException.class)
-    public void verifyEmail(VerifyEmailRequest request) {
+    public LoginResponse verifyEmail(VerifyEmailRequest request) {
         String email = request.email().trim().toLowerCase();
-        User user = userRepository.findByEmail(email)
+        // Serialize verification attempts so only the first successful request can issue a session.
+        User user = userRepository.findForEmailVerification(email)
                 .orElseThrow(() -> new BusinessException("Không tìm thấy tài khoản.", HttpStatus.NOT_FOUND));
 
         requirePendingVerification(user);
@@ -185,6 +190,8 @@ public class RegistrationService {
         user.setEmailVerifiedAt(LocalDateTime.now());
         user.setAccountStatus("ACTIVE");
         userRepository.save(user);
+        if (!"STUDENT".equals(user.getRole().getCode())) return null;
+        return authenticationService.createSession(user, false);
     }
 
     private void requirePendingVerification(User user) {
