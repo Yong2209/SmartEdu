@@ -42,7 +42,7 @@ public class AdminUserController {
     public ApiResponse<AdminUserDtos.UserResponse> create(
             @Valid @RequestBody AdminUserDtos.CreateRequest request
     ) {
-        return ApiResponse.success(adminUserService.create(request), "Đã tạo tài khoản và gửi mã xác thực email.");
+        return ApiResponse.success(adminUserService.create(request), "Đã tạo tài khoản. Người dùng có thể đăng nhập ngay, không cần OTP.");
     }
 
     @PutMapping("/{id}")

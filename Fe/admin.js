@@ -254,7 +254,7 @@ function openAccountDetail(id) {
     ["Tên đăng nhập", account.username], ["Mã sinh viên / định danh", account.studentCode],
     ["Số điện thoại", account.phone], ["Vai trò", roleName(account.roleCode)],
     ["Trạng thái", statusMeta[account.accountStatus]?.label || account.accountStatus],
-    ["Email xác thực", account.emailVerified ? "Đã xác thực" : "Chưa xác thực"],
+    ["Email xác thực", account.emailVerified ? "Đã xác thực" : account.adminApproved ? "Quản trị viên cấp · Miễn OTP" : "Chưa xác thực"],
     ["Ngày tạo", formatDateTime(account.createdAt)]
   ];
   document.getElementById("accountDetailContent").innerHTML = fields.map(([label, value]) =>
@@ -278,7 +278,7 @@ async function toggleLock(id) {
   const account = accounts.find(item => item.id === id);
   if (!account) return;
   const nextStatus = account.accountStatus === "LOCKED"
-    ? (account.emailVerified ? "ACTIVE" : "PENDING") : "LOCKED";
+    ? (account.emailVerified || account.adminApproved ? "ACTIVE" : "PENDING") : "LOCKED";
   try {
     const response = await adminApi(`/api/admin/users/${id}/status`, { method: "PATCH", body: JSON.stringify({ status: nextStatus }) });
     updateAccountInList(response.data);
@@ -372,7 +372,7 @@ document.getElementById("accountForm").addEventListener("submit", async event =>
       accounts.unshift(response.data);
       renderAccounts();
       updateAccountSummary();
-      showToast(response.message || "Đã tạo tài khoản chờ xác thực email.");
+      showToast(response.message || "Đã tạo tài khoản. Người dùng có thể đăng nhập ngay.");
     }
     closeModal("accountModal");
   } catch (error) {

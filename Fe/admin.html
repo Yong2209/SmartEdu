@@ -1187,8 +1187,8 @@ table.data-table tbody tr:hover{background:#fcfcff}
 
                 <div class="setting-row">
                   <div class="setting-info">
-                    <strong>Yêu cầu xác thực OTP khi tạo tài khoản mới</strong>
-                    <small>Tự động gửi mã OTP kích hoạt tới email sinh viên / giảng viên (@dtu.edu.vn).</small>
+                    <strong>Xác thực OTP khi người dùng tự đăng ký</strong>
+                    <small>Tài khoản do quản trị viên tạo được đăng nhập ngay, không cần OTP.</small>
                   </div>
                   <label class="switch"><input type="checkbox" checked><span class="slider"></span></label>
                 </div>
@@ -1332,7 +1332,7 @@ table.data-table tbody tr:hover{background:#fcfcff}
         <div class="form-group"><label for="inpRole">Vai trò</label><select id="inpRole" required></select></div>
       </div>
       <div class="form-group" id="passwordFieldGroup"><label for="inpPassword">Mật khẩu tạm (ít nhất 8 ký tự)</label><input type="password" id="inpPassword" minlength="8" autocomplete="new-password"></div>
-      <div class="form-err" id="formErr">Vui lòng nhập dữ liệu hợp lệ. Tài khoản mới sẽ ở trạng thái chờ xác thực email.</div>
+      <div class="form-err" id="formErr">Vui lòng nhập dữ liệu hợp lệ.</div>
       <div class="modal-actions">
         <button class="btn-cancel" type="button" onclick="closeModal('accountModal')">Hủy</button>
         <button class="btn-submit" type="submit" id="submitModalBtn">Tạo tài khoản</button>

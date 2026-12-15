@@ -124,11 +124,9 @@ public class RegistrationService {
         user.setFullName(fullName.trim());
         user.setEmail(email);
         user.setPasswordHash(passwordEncoder.encode(rawPassword));
-        user.setAccountStatus("PENDING");
-
-        User savedUser = userRepository.save(user);
-        sendVerificationOtp(savedUser);
-        return savedUser;
+        // Admin approval authorizes login without claiming proof of mailbox ownership.
+        user.setAccountStatus("ACTIVE");
+        return userRepository.save(user);
     }
 
     @Transactional
@@ -146,9 +144,7 @@ public class RegistrationService {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new BusinessException("Không tìm thấy tài khoản.", HttpStatus.NOT_FOUND));
 
-        if (user.getEmailVerifiedAt() != null) {
-            throw new BusinessException("Email này đã được xác thực.", HttpStatus.CONFLICT);
-        }
+        requirePendingVerification(user);
 
         ensureResendAllowed(user);
         sendVerificationOtp(user);
@@ -161,9 +157,7 @@ public class RegistrationService {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new BusinessException("Không tìm thấy tài khoản.", HttpStatus.NOT_FOUND));
 
-        if (user.getEmailVerifiedAt() != null) {
-            throw new BusinessException("Email này đã được xác thực.", HttpStatus.CONFLICT);
-        }
+        requirePendingVerification(user);
 
         EmailOtp otp = emailOtpRepository
                 .findTopByUserIdAndUsedAtIsNullOrderByCreatedAtDesc(user.getId())
@@ -191,6 +185,15 @@ public class RegistrationService {
         user.setEmailVerifiedAt(LocalDateTime.now());
         user.setAccountStatus("ACTIVE");
         userRepository.save(user);
+    }
+
+    private void requirePendingVerification(User user) {
+        if (user.getEmailVerifiedAt() != null) {
+            throw new BusinessException("Email này đã được xác thực.", HttpStatus.CONFLICT);
+        }
+        if (!"PENDING".equals(user.getAccountStatus()) || user.getLockedAt() != null) {
+            throw new BusinessException("Tài khoản không ở trạng thái chờ xác thực.", HttpStatus.CONFLICT);
+        }
     }
 
     private void sendVerificationOtp(User user) {

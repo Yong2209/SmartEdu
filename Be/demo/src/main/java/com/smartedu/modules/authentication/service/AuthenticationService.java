@@ -55,13 +55,20 @@ public class AuthenticationService {
         if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             throw new BusinessException("Invalid username or password", HttpStatus.UNAUTHORIZED);
         }
-        if (!"ACTIVE".equalsIgnoreCase(user.getAccountStatus())
-                || user.getEmailVerifiedAt() == null) {
-            throw new BusinessException(
-                    "Please verify your email before signing in", HttpStatus.FORBIDDEN);
-        }
         if (user.getLockedAt() != null || "LOCKED".equalsIgnoreCase(user.getAccountStatus())) {
             throw new BusinessException("This account is locked", HttpStatus.FORBIDDEN);
+        }
+        boolean active = "ACTIVE".equalsIgnoreCase(user.getAccountStatus());
+        boolean pending = "PENDING".equalsIgnoreCase(user.getAccountStatus());
+        if (!active && !pending) {
+            throw new BusinessException("Tài khoản chưa được kích hoạt.", HttpStatus.FORBIDDEN);
+        }
+        if (!active || user.getEmailVerifiedAt() == null) {
+            if (user.getEmailVerifiedAt() != null || userRepository.adminApprovals(user.getId(), user.getEmail()) == 0) {
+                throw new BusinessException("Please verify your email before signing in", HttpStatus.FORBIDDEN);
+            }
+            // Older admin-created accounts were saved as PENDING. Activate only after password validation.
+            user.setAccountStatus("ACTIVE");
         }
 
         String accessToken = generateToken();

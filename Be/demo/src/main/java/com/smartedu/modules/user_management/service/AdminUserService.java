@@ -126,7 +126,8 @@ public class AdminUserService {
         if (!List.of("ACTIVE", "PENDING", "LOCKED").contains(status)) {
             throw new BusinessException("Trạng thái tài khoản không hợp lệ.", HttpStatus.BAD_REQUEST);
         }
-        if ("ACTIVE".equals(status) && user.getEmailVerifiedAt() == null) {
+        if ("ACTIVE".equals(status) && user.getEmailVerifiedAt() == null
+                && userRepository.adminApprovals(userId, user.getEmail()) == 0) {
             throw new BusinessException("Tài khoản chưa xác thực email nên không thể kích hoạt.", HttpStatus.CONFLICT);
         }
 
@@ -161,6 +162,7 @@ public class AdminUserService {
                 user.getRole() == null ? null : user.getRole().getCode(),
                 user.getRole() == null ? null : user.getRole().getName(),
                 user.getAccountStatus(), user.getEmailVerifiedAt() != null,
+                user.getEmailVerifiedAt() == null && userRepository.adminApprovals(user.getId(), user.getEmail()) > 0,
                 user.getCreatedAt() == null ? null : user.getCreatedAt().toString());
     }
 }

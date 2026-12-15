@@ -20,6 +20,7 @@ public final class AdminUserDtos {
             String roleName,
             String accountStatus,
             Boolean emailVerified,
+            boolean adminApproved,
             String createdAt
     ) {
     }
