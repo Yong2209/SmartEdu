@@ -4,6 +4,8 @@ import java.io.InputStream;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashSet;
+import java.util.Locale;
 
 import org.apache.poi.ss.usermodel.DataFormatter;
 import org.apache.poi.ss.usermodel.Row;
@@ -52,7 +54,10 @@ public class CourseExcelImportService {
         try (InputStream input = file.getInputStream();
              Workbook workbook = WorkbookFactory.create(input)) {
 
-            CourseNames names = new CourseNames(courseRepository.findAll());
+            List<Course> existing = courseRepository.findAll();
+            CourseNames names = new CourseNames(existing);
+            var codes = new HashSet<String>();
+            existing.forEach(c -> codes.add(c.getCourseCode().trim().toUpperCase(Locale.ROOT)));
             Sheet sheet = workbook.getSheetAt(0);
 
             for (int i = 1; i <= sheet.getLastRowNum(); i++) {
@@ -68,21 +73,34 @@ public class CourseExcelImportService {
                 String creditsText = formatter.formatCellValue(row.getCell(2)).trim();
                 String description = formatter.formatCellValue(row.getCell(3)).trim();
 
+                if (courseCode.isEmpty() && courseName.isEmpty() && creditsText.isEmpty() && description.isEmpty()) {
+                    continue;
+                }
                 try {
-                    if (courseCode.isBlank() || courseName.isBlank()) {
-                        throw new IllegalArgumentException(
-                                "Mã học phần và tên học phần không được để trống."
-                        );
+                    List<String> missing = new ArrayList<>();
+                    if (courseCode.isBlank()) missing.add("mã học phần");
+                    if (courseName.isBlank()) missing.add("tên học phần");
+                    if (creditsText.isBlank()) missing.add("số tín chỉ");
+                    if (!missing.isEmpty()) throw new IllegalArgumentException("Thiếu " + String.join(", ", missing) + ".");
+                    if (courseCode.length() > 30 || courseName.length() > 255) {
+                        throw new IllegalArgumentException("Mã dài quá 30 ký tự hoặc tên dài quá 255 ký tự.");
                     }
-
-                    BigDecimal credits = new BigDecimal(creditsText);
-
+                    String key = courseCode.toUpperCase(Locale.ROOT);
+                    if (codes.contains(key) || courseRepository.findByCourseCodeIgnoreCase(courseCode).isPresent()) {
+                        throw new IllegalArgumentException("Trùng mã học phần " + courseCode + ".");
+                    }
+                    BigDecimal credits;
+                    try {
+                        credits = new BigDecimal(creditsText.replace(',', '.'));
+                    } catch (NumberFormatException ex) {
+                        throw new IllegalArgumentException("Số tín chỉ không hợp lệ.");
+                    }
+                    if (credits.signum() <= 0 || credits.compareTo(BigDecimal.TEN) > 0
+                            || credits.stripTrailingZeros().scale() > 1) {
+                        throw new IllegalArgumentException("Tín chỉ phải từ 0,1 đến 10 và có tối đa một chữ số thập phân.");
+                    }
                     names.check(courseName, courseCode);
-                    Course course = courseRepository
-                            .findByCourseCodeIgnoreCase(courseCode)
-                            .orElseGet(Course::new);
-
-                    String previousName = course.getCourseName();
+                    Course course = new Course();
                     course.setCourseCode(courseCode);
                     course.setCourseName(courseName);
                     course.setCredits(credits);
@@ -90,7 +108,8 @@ public class CourseExcelImportService {
                     course.setIsActive(true);
 
                     courseRepository.save(course);
-                    names.saved(courseCode, previousName, courseName);
+                    codes.add(key);
+                    names.saved(courseCode, null, courseName);
 
                     results.add(new CourseImportDtos.ImportRowResult(
                             i + 1,

@@ -552,7 +552,7 @@ window.addEventListener("smartedu:student-ready", ({ detail: { request, requestA
   };
 
   function parseCsvRows(text) {
-    const firstLine = String(text).split(/\r?\n/, 1)[0] || "";
+    const firstLine = String(text).split(/\r?\n/).find(line => line.trim()) || "";
     const delimiter = (firstLine.match(/;/g) || []).length > (firstLine.match(/,/g) || []).length ? ";" : ",";
     const rows = [];
     let row = [], cell = "", quoted = false;
@@ -566,10 +566,11 @@ window.addEventListener("smartedu:student-ready", ({ detail: { request, requestA
       else if (!quoted && (ch === "\n" || ch === "\r")) {
         if (ch === "\r" && source[i + 1] === "\n") i++;
         row.push(cell); cell = "";
-        if (row.some(value => String(value).trim())) rows.push(row);
+        rows.push(row);
         row = [];
       } else cell += ch;
     }
+    if (quoted) throw new Error("Tệp CSV thiếu dấu ngoặc kép đóng. Hãy kiểm tra lại tệp.");
     row.push(cell);
     if (row.some(value => String(value).trim())) rows.push(row);
     return rows;
@@ -584,8 +585,11 @@ window.addEventListener("smartedu:student-ready", ({ detail: { request, requestA
     if (headerIndex < 0) throw new Error("Không tìm thấy hàng tiêu đề mã học phần và mã lớp học phần.");
     const headers = rows[headerIndex].map(value => String(value || "").trim());
     const indices = Object.fromEntries(Object.keys(columnAliases).map(field => [field, columnIndexFor(headers, field)]));
-    const values = rows.slice(headerIndex + 1).map(row => Object.fromEntries(Object.entries(indices).map(([field, index]) => [field, index < 0 ? "" : String(row[index] ?? "").trim()])));
-    return values.filter(row => Object.values(row).some(Boolean));
+    return rows.slice(headerIndex + 1).map((row, offset) => ({
+      rowNumber: row.rowNumber || headerIndex + offset + 2,
+      ...Object.fromEntries(Object.entries(indices).map(([field, index]) =>
+        [field, index < 0 ? "" : String(row[index] ?? "").trim()]))
+    })).filter(({rowNumber, ...values}) => Object.values(values).some(Boolean));
   }
 
   function xlsxColumnIndex(reference) {
@@ -655,18 +659,19 @@ window.addEventListener("smartedu:student-ready", ({ detail: { request, requestA
         const type = cell.getAttribute("t");
         const valueNode = cell.getElementsByTagName("v")[0];
         let value = valueNode ? valueNode.textContent : "";
-        if (type === "s") value = shared[Number(value)] || "";
+        if (type === "s") value = value ? shared[Number(value)] || "" : "";
         else if (type === "inlineStr") value = [...cell.getElementsByTagName("t")].map(t => t.textContent).join("");
         row[index] = value;
       });
-      return row.map(value => value ?? "");
+      row.rowNumber = Number(rowNode.getAttribute("r"));
+      return row;
     });
   }
 
   function parseWeekday(value) {
     const text = normalizeHeader(value);
     if (/^(cn|chunhat|sunday|sun)$/.test(text)) return 1;
-    const vietnameseDay = text.match(/thu([2-7])/);
+    const vietnameseDay = text.match(/^thu([2-7])$/);
     if (vietnameseDay) return Number(vietnameseDay[1]);
     const shortDay = text.match(/^t([2-7])$/);
     if (shortDay) return Number(shortDay[1]);
@@ -701,63 +706,109 @@ window.addEventListener("smartedu:student-ready", ({ detail: { request, requestA
 
   function normalizeImportedRows(rows) {
     const records = extractGrid(rows);
-    const coursesByCode = new Map();
-    for (const record of records) {
+    if (!records.length) throw new Error("Tệp không có dòng học phần/lớp học phần.");
+    const coursesByCode = new Map(), skipped = [];
+    const {owners, issues} = courseNames();
+    const blocked = new Set([...issues.keys()].map(courseKey));
+    const required = {
+      courseCode: "mã học phần", courseName: "tên học phần", credits: "số tín chỉ",
+      sectionCode: "mã lớp", className: "tên lớp", weekday: "thứ",
+      instructorName: "giảng viên", roomName: "số phòng"
+    };
+
+    function addRow(record) {
+      const missing = Object.keys(required).filter(key => !record[key]).map(key => required[key]);
+      if (!(record.startPeriod && record.endPeriod) && !(record.startTime && record.endTime)) {
+        missing.push("tiết hoặc giờ bắt đầu và kết thúc");
+      }
+      if (missing.length) return "Thiếu " + missing.join(", ") + ".";
       const courseCode = normalizedCode(record.courseCode);
-      const courseName = record.courseName.trim();
+      const courseName = record.courseName;
       const sectionCode = normalizedCode(record.sectionCode);
-      const credits = Number(String(record.credits).replace(",", "."));
+      const credits = Number(record.credits.replace(",", "."));
+      if (!(credits > 0 && credits <= 30)) return "Số tín chỉ phải lớn hơn 0 và không quá 30.";
       const weekday = parseWeekday(record.weekday);
+      if (!Number.isInteger(weekday)) return "Thứ không hợp lệ.";
+      const validTime = value => /^(?:[01]?\d|2[0-3])[:h][0-5]\d$/i.test(value)
+        || (value !== "" && Number(value) >= 0 && Number(value) < 1);
+      if ((record.startTime || record.endTime) && (!validTime(record.startTime) || !validTime(record.endTime)
+          || timeToMinutes(record.endTime) <= timeToMinutes(record.startTime))) {
+        return "Giờ học không hợp lệ hoặc giờ kết thúc không sau giờ bắt đầu.";
+      }
       const startTime = normalizeTimeValue(record.startTime), endTime = normalizeTimeValue(record.endTime);
       let startPeriod = Number(record.startPeriod), endPeriod = Number(record.endPeriod);
-      if ((!startPeriod || !endPeriod) && startTime && endTime) {
+      if (!record.startPeriod && !record.endPeriod) {
         const derived = periodsFromTimes(startTime, endTime);
-        if (derived) ({ startPeriod, endPeriod } = derived);
+        if (!derived) return "Không xác định được tiết học từ khung giờ.";
+        ({startPeriod, endPeriod} = derived);
       }
-      if (!courseCode || !courseName || !sectionCode || !Number.isFinite(credits) || credits <= 0) throw new Error("Có dòng thiếu mã/tên học phần, số tín chỉ hoặc mã lớp học phần.");
-      if (!Number.isInteger(weekday) || weekday < 1 || weekday > 7 || !Number.isInteger(startPeriod) || !Number.isInteger(endPeriod) || startPeriod < 1 || endPeriod > 12 || endPeriod < startPeriod) {
-        throw new Error(`Kiểm tra thứ hoặc tiết học của lớp ${sectionCode}.`);
+      if (!Number.isInteger(startPeriod) || !Number.isInteger(endPeriod)
+          || startPeriod < 1 || endPeriod > 12 || endPeriod < startPeriod) {
+        return "Tiết học phải từ 1 đến 12 và tiết kết thúc không trước tiết bắt đầu.";
       }
-      if (!record.className || !record.instructorName || !record.roomName) throw new Error(`Lớp ${sectionCode} cần có tên lớp, giảng viên và số phòng.`);
-      if (!coursesByCode.has(courseCode)) coursesByCode.set(courseCode, {
+
+      const key = nameKey(record), owner = owners.get(key);
+      if (owner && owner !== courseCode) return "Tên học phần đã thuộc mã " + owner + ".";
+      if (blocked.has(courseCode)) return "Hãy sửa dữ liệu cũ có mã " + courseCode + " trước khi nhập.";
+      const official = catalogCourse(courseCode);
+      const stored = manualCourses.find(c => courseKey(c) === courseCode);
+      const current = coursesByCode.get(courseCode);
+      const known = current || official || stored;
+      if (known && nameKey(known) !== key) return "Trùng mã " + courseCode + " với môn " + known.courseName + ".";
+      if (known && Number(known.credits) !== credits) return "Số tín chỉ không khớp với học phần " + courseCode + ".";
+      if (selection.get(courseCode)?.has(sectionCode)) return "Lớp " + sectionCode + " của " + courseCode + " đã được chọn.";
+
+      const course = current || {
         localId: newLocalId("course"), courseCode, courseName, credits, sectionsByCode: new Map()
-      });
-      const course = coursesByCode.get(courseCode);
-      if (course.courseName !== courseName || course.credits !== credits) throw new Error(`Thông tin tên hoặc tín chỉ của ${courseCode} không thống nhất giữa các dòng.`);
-      if (!course.sectionsByCode.has(sectionCode)) course.sectionsByCode.set(sectionCode, {
+      };
+      const section = course.sectionsByCode.get(sectionCode) || {
         sectionCode, className: record.className, instructorName: record.instructorName,
         roomName: record.roomName, campusName: record.campusName, meetings: []
-      });
-      const section = course.sectionsByCode.get(sectionCode);
-      if (section.className !== record.className || section.instructorName !== record.instructorName || section.roomName !== record.roomName) throw new Error(`Thông tin lớp ${sectionCode} không thống nhất giữa các buổi.`);
-      if (!section.meetings.some(meeting => meeting.weekday === weekday && meeting.startPeriod === startPeriod && meeting.endPeriod === endPeriod)) {
-        section.meetings.push({ weekday, startPeriod, endPeriod, startTime, endTime });
+      };
+      if (["className", "instructorName", "roomName", "campusName"].some(field => section[field] !== record[field])) {
+        return "Thông tin lớp " + sectionCode + " không khớp với buổi đã nhập.";
       }
+      const meeting = {weekday, startPeriod, endPeriod, startTime, endTime};
+      const overlap = section.meetings.find(m => m.weekday === weekday && meetingIntervalsOverlap(m, meeting));
+      if (overlap) return (overlap.startPeriod === startPeriod && overlap.endPeriod === endPeriod
+        ? "Trùng buổi học của lớp " : "Trùng giờ với buổi khác của lớp ") + sectionCode + ".";
+      // Reserve a name, code and meeting only after every check has passed.
+      section.meetings.push(meeting);
+      course.sectionsByCode.set(sectionCode, section);
+      coursesByCode.set(courseCode, course);
+      owners.set(key, courseCode);
     }
-    const result = [...coursesByCode.values()].map(course => ({
-      localId: course.localId, courseCode: course.courseCode, courseName: course.courseName, credits: course.credits,
-      sections: [...course.sectionsByCode.values()]
-    }));
-    for (const course of result) for (const section of course.sections) {
-      for (let left = 0; left < section.meetings.length; left++) for (let right = left + 1; right < section.meetings.length; right++) {
-        if (Number(section.meetings[left].weekday) === Number(section.meetings[right].weekday) && meetingIntervalsOverlap(section.meetings[left], section.meetings[right])) {
-          throw new Error(`Các buổi học của lớp ${section.sectionCode} đang bị trùng giờ.`);
-        }
-      }
+
+    for (const record of records) {
+      const reason = addRow(record);
+      if (reason) skipped.push("Dòng " + record.rowNumber + " — " + reason);
     }
-    return result;
+    const imported = [...coursesByCode.values()].map(({sectionsByCode, ...course}) =>
+      ({...course, sections: [...sectionsByCode.values()]}));
+    return {imported, skipped, total: records.length};
   }
 
   async function importManualCourses(file) {
+    const report = $("manualImportReport");
+    report.hidden = true;
     try {
       const rows = file.name.toLocaleLowerCase().endsWith(".csv")
         ? parseCsvRows(await file.text())
         : await readXlsxRows(file);
-      const imported = normalizeImportedRows(rows);
-      if (!imported.length) throw new Error("Tệp không có dòng học phần/lớp học phần.");
-      const conflict = nameConflict(imported);
-      if (conflict) throw new Error(conflict);
-      mergeManualCourses(imported);
+      const {imported, skipped, total} = normalizeImportedRows(rows);
+      if (imported.length) mergeManualCourses(imported);
+      if (skipped.length) {
+        const message = "Đã nhập " + (total - skipped.length) + "/" + total + " dòng. Đã bỏ qua " + skipped.length + " dòng.";
+        report.querySelector("summary").textContent = message;
+        report.querySelector("ul").replaceChildren(...skipped.map(text => {
+          const item = document.createElement("li");
+          item.textContent = text;
+          return item;
+        }));
+        report.hidden = false;
+        report.open = true;
+        toast(message);
+      }
     } catch (error) { toast(error.message || "Không đọc được tệp học phần."); }
   }
 

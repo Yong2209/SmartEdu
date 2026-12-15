@@ -253,7 +253,7 @@ test('choosing the first class leaves the catalog item and remaining classes vis
   assert.equal(pick('CS').checked,true);
 });
 
-test('reject different codes for catalog, manual and intra-file names before any changes',async t=>{
+test('skip conflicting names without rejecting valid rows',async t=>{
   const {manual,selected,get,click,csv}=await page(t);
   manual('ABC','X',6,'Room',3,'  NAME   cs ');
   assert.deepEqual(selected(),[]);
@@ -261,9 +261,10 @@ test('reject different codes for catalog, manual and intra-file names before any
   click('saveManualCourse');
   assert.deepEqual(selected(),['ABC:X']);
   await csv(['NEW,Math,3,M1,A,2,1,3,T,R','DB,CƠ   SỞ DỮ LIỆU,3,B,A,3,1,3,T,R'.normalize('NFD')]);
-  assert.deepEqual(selected(),['ABC:X']);
-  await csv(['NEW,Math,3,M1,A,2,1,3,T,R','DIFF,math,3,B,A,3,1,3,T,R']);
-  assert.deepEqual(selected(),['ABC:X']);
+  assert.deepEqual(selected(),['ABC:X','NEW:M1']);
+  await csv(['Q,Physics,3,M1,A,2,1,3,T,R','DIFF,physics,3,B,A,3,1,3,T,R']);
+  assert.deepEqual(selected(),['ABC:X','NEW:M1','Q:M1']);
+  assert.match(get('manualImportReport').textContent,/Dòng 3 .*mã Q/);
 });
 
 test('legacy duplicate is editable but cannot be selected',async t=>{
@@ -273,4 +274,25 @@ test('legacy duplicate is editable but cannot be selected',async t=>{
   assert.match(get('manualCourseList').textContent,/đã thuộc mã CS/);
   assert.ok(find('[data-edit-manual="old"]'));
   assert.equal(find('#manualCourseList [data-pick-course]'),null);
+});
+
+test('mixed file preserves valid rows and reports original line numbers even after blanks',async t=>{
+  const {csv,selected,get}=await page(t);
+  const ok='AA,Math,3,A1,A,2,1,3,T,R';
+  await csv(['',ok,ok,'AA,Other,3,A2,B,3,4,6,T,R','BB,,3,B1,B,3,4,6,,R',
+    'AA,Math,3,A1,A,2,2,4,T,R','BB,Science,3,B1,B,3,4,6,T,R']);
+  assert.deepEqual(selected(),['AA:A1','BB:B1']);
+  const report=get('manualImportReport');
+  assert.equal(report.hidden,false);
+  assert.match(report.textContent,/Đã nhập 2\/6 dòng/);
+  const lines=[...report.querySelectorAll('li')].map(li=>li.textContent);
+  assert.match(lines[0],/^Dòng 4 .*Trùng buổi/);
+  assert.match(lines[1],/^Dòng 5 .*Trùng mã AA/);
+  assert.match(lines[2],/^Dòng 6 .*Thiếu tên học phần, giảng viên/);
+  assert.match(lines[3],/^Dòng 7 .*Trùng giờ/);
+  await csv([ok,'CC,Music,3,C1,A,8,1,2,T,R']);
+  assert.match(report.textContent,/Đã nhập 0\/2 dòng/);
+  assert.deepEqual(selected(),['AA:A1','BB:B1']);
+  await csv(['CC,Music,3,C1,A,4,1,2,T,R']);
+  assert.equal(report.hidden,true);
 });

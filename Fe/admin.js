@@ -698,7 +698,17 @@ document.getElementById("excelImportForm").addEventListener("submit", async even
     const response = await adminApi("/api/admin/academic/courses/import", { method: "POST", body });
     const result = response.data;
     closeModal("excelModal");
-    showToast(`Đã nhập ${result.successRows}/${result.totalRows} dòng; ${result.errorRows} dòng lỗi.`);
+    const report = document.getElementById("courseImportReport");
+    const message = "Đã nhập " + result.successRows + "/" + result.totalRows + " dòng. Đã bỏ qua " + result.errorRows + " dòng.";
+    report.hidden = !result.errorRows;
+    report.open = !!result.errorRows;
+    report.querySelector("summary").textContent = message;
+    report.querySelector("ul").replaceChildren(...result.rows.filter(row => !row.success).map(row => {
+      const item = document.createElement("li");
+      item.textContent = "Dòng " + row.rowNumber + " — " + row.message;
+      return item;
+    }));
+    showToast(message);
     await loadCoursesAndSections();
   } catch (error) { showApiError(error); }
 });
