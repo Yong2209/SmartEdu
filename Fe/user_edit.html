@@ -218,14 +218,14 @@ body.modal-open{overflow:hidden}
 .dropzone .ic svg{width:22px;height:22px}
 .dropzone strong{font-size:14px;font-weight:600;color:#303951}
 .dropzone small{font-size:12px;color:#8992a8}
-.picked{display:none;align-items:center;gap:12px;padding:12px 14px;margin-top:12px;border:1px solid #dcd9fa;border-radius:10px;background:#f7f6ff}
-.picked.show{display:flex}
-.picked .ficon{width:36px;height:36px;border-radius:8px;background:var(--primary);color:#fff;font-size:10px;font-weight:800;display:grid;place-items:center}
-.picked .fi{flex:1;min-width:0}
-.picked .fi b{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.picked .fi span{font-size:11px;color:var(--muted)}
-.picked button{border:0;background:transparent;color:#8992a8;font-size:18px;cursor:pointer;width:28px;height:28px;border-radius:7px}
-.picked button:hover{background:#fff;color:#dc2626}
+#picked{display:none;align-items:center;gap:12px;padding:12px 14px;margin-top:12px;border:1px solid #dcd9fa;border-radius:10px;background:#f7f6ff}
+#picked.show{display:flex}
+#picked .ficon{width:36px;height:36px;border-radius:8px;background:var(--primary);color:#fff;font-size:10px;font-weight:800;display:grid;place-items:center}
+#picked .fi{flex:1;min-width:0}
+#picked .fi b{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#picked .fi span{font-size:11px;color:var(--muted)}
+#picked button{border:0;background:transparent;color:#8992a8;font-size:18px;cursor:pointer;width:28px;height:28px;border-radius:7px}
+#picked button:hover{background:#fff;color:#dc2626}
 .error{margin-top:10px;color:#dc2626;font-size:12px;display:none}
 .error.show{display:block}
 .modal .field{margin-top:18px}
@@ -399,6 +399,7 @@ table.h td{padding:18px 20px;border-top:1px solid var(--border);color:#6b7590}ta
 .catalog-section-toggle{display:flex;align-items:center;gap:6px;margin:0 16px 12px 52px;padding:0;border:0;background:transparent;color:var(--primary);font-size:12px;font-weight:600;cursor:pointer}
 .catalog-section-toggle:disabled{color:#9aa2b6;cursor:not-allowed}
 .catalog-section-list{display:grid;gap:8px;padding:0 14px 14px 52px}
+.catalog-section-list[hidden]{display:none}
 .catalog-section-card{padding:10px 12px;border:1px solid #e8e9f2;border-radius:9px;background:#fff}
 .catalog-section-main{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .catalog-section-main b{font-size:12.5px;color:#273047}

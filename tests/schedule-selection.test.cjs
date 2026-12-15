@@ -237,3 +237,15 @@ test('editing a manual course adds a new section without restoring a deselected 
   for(let i=0;i<3;i++){click('sourceCatalog');click('sourceManual');}
   assert.deepEqual(selected(),['CS:CS2','CS:EXTRA2','CS:EXTRA3']);
 });
+
+test('choosing the first class leaves the catalog item and remaining classes visible',async t=>{
+  const {pick,w,find}=await page(t);
+  const list=()=>pick('CS','CS1').closest('.catalog-section-list');
+  assert.equal(w.getComputedStyle(list()).display,'none');
+  find('[data-toggle-course-sections="1"]').click();
+  pick('CS','CS1').click();
+  assert.notEqual(w.getComputedStyle(list()).display,'none');
+  assert.notEqual(w.getComputedStyle(list().closest('.catalog-course-item')).display,'none');
+  pick('CS','CS2').click();
+  assert.equal(pick('CS').checked,true);
+});
