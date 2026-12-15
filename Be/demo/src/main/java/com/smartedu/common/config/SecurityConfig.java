@@ -46,6 +46,7 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/", "/index.html", "/super_index.html", "/admin.html", "/user_edit.html",
                                 "/session.js", "/policies.html", "/admin.js", "/schedule.js", "/outputs/smartedu-schedule-sample/thoi-khoa-bieu-mau.xlsx",
+                                "/outputs/smartedu-schedule-sample/bang-diem-mau.xlsx",
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",

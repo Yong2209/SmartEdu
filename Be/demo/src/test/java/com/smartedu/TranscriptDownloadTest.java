@@ -3,8 +3,6 @@ package com.smartedu;
 import static org.assertj.core.api.Assertions.assertThat;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -32,11 +30,13 @@ class TranscriptDownloadTest {
     @Test
     void importDownloadedSample() throws Exception {
         String html = Files.readString(Path.of("../../Fe/user_edit.html"));
-        String encoded = html.split("data:text/csv;charset=utf-8,", 2)[1].split("\"", 2)[0];
-        byte[] csv = URLDecoder.decode(encoded, StandardCharsets.UTF_8).getBytes(StandardCharsets.UTF_8);
+        String path = "outputs/smartedu-schedule-sample/bang-diem-mau.xlsx";
+        assertThat(html).contains("href=\"" + path + "\"");
+        byte[] excel = Files.readAllBytes(Path.of("../../Fe", path));
         String email = UUID.randomUUID() + "@example.test";
         var user = registration.registerByAdmin("Sample", email, email, null, "SampleTest123!", "STUDENT");
-        var result = records.importTranscript(user, null, new MockMultipartFile("file","bang-diem-mau.csv","text/csv",csv));
+        var result = records.importTranscript(user, null, new MockMultipartFile("file", "bang-diem-mau.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", excel));
         assertThat(result.getErrors()).isEmpty();
         assertThat(records.listPassedRecords(user)).hasSize(2);
     }

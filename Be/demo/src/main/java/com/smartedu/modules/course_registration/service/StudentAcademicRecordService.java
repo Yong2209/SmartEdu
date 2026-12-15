@@ -149,8 +149,8 @@ public class StudentAcademicRecordService {
         Set<String> seenCourseCodes = new HashSet<>();
 
         for (RawParsedRow raw : rawRows) {
-            String code = validationService.getField(raw.values(), "course_code", "coursecode", "mahocphan", "ma_hoc_phan", "code");
-            String gradeStr = validationService.getField(raw.values(), "grade", "diem", "diem_so", "score");
+            String code = validationService.getField(raw.values(), "course_code", "coursecode", "mahocphan", "ma_hoc_phan", "mã_học_phần", "code");
+            String gradeStr = validationService.getField(raw.values(), "grade", "diem", "điểm", "diem_so", "điểm_số", "score");
             String statusStr = validationService.getField(raw.values(), "result_status", "resultstatus", "status", "ket_qua", "trang_thai");
             String semCode = validationService.getField(raw.values(), "semester_code", "semestercode", "hoc_ky");
             String rowJson = validationService.serializeRowData(raw.values());
