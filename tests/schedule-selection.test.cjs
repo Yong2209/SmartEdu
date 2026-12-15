@@ -38,13 +38,14 @@ async function page(t, settings={}) {
     if(path.endsWith('/generate'))return {options:[],totalCandidates:0};
     return [];
   };
+  if(settings.saved) w.localStorage.setItem('smartedu_manual_schedule_courses',JSON.stringify(settings.saved));
   w.eval(read('schedule.js'));
   w.dispatchEvent(new w.CustomEvent('smartedu:student-ready',{detail:{requestApi:api}}));
   await tick();
-  function manual(code,section,weekday=6,room='Manual',credits=3){
+  function manual(code,section,weekday=6,room='Manual',credits=3,name='Other '+code.trim().toUpperCase()){
     click('btnAddManualCourse');
     get('manualCourseCode').value=code;
-    get('manualCourseName').value='Other name';
+    get('manualCourseName').value=name;
     get('manualCourseCredits').value=credits;
     for(const [field,value] of Object.entries({sectionCode:section,roomName:room,instructorName:'Teacher'})){
       find('[data-section-field="'+field+'"]').value=value;
@@ -161,6 +162,8 @@ test('the supplied Excel sample can be imported twice without multiplying classe
     input.dispatchEvent(new w.Event('change'));
     for(let wait=0;wait<100 && !get('toastTxt').textContent;wait++)await new Promise(resolve=>setTimeout(resolve,10));
     assert.equal(selected().length,7,get('toastTxt').textContent);
+    assert.ok(selected().includes('DEMO-CS201:DEMO-CS201.01'));
+    assert.ok(selected().includes('JAVA101:JAVA101.02'));
     assert.equal(get('selCourseNum').textContent,'4');
     assert.equal(get('selCreditNum').textContent,'12');
     get('toastTxt').textContent='';
@@ -248,4 +251,26 @@ test('choosing the first class leaves the catalog item and remaining classes vis
   assert.notEqual(w.getComputedStyle(list().closest('.catalog-course-item')).display,'none');
   pick('CS','CS2').click();
   assert.equal(pick('CS').checked,true);
+});
+
+test('reject different codes for catalog, manual and intra-file names before any changes',async t=>{
+  const {manual,selected,get,click,csv}=await page(t);
+  manual('ABC','X',6,'Room',3,'  NAME   cs ');
+  assert.deepEqual(selected(),[]);
+  get('manualCourseName').value='Cơ sở dữ liệu';
+  click('saveManualCourse');
+  assert.deepEqual(selected(),['ABC:X']);
+  await csv(['NEW,Math,3,M1,A,2,1,3,T,R','DB,CƠ   SỞ DỮ LIỆU,3,B,A,3,1,3,T,R'.normalize('NFD')]);
+  assert.deepEqual(selected(),['ABC:X']);
+  await csv(['NEW,Math,3,M1,A,2,1,3,T,R','DIFF,math,3,B,A,3,1,3,T,R']);
+  assert.deepEqual(selected(),['ABC:X']);
+});
+
+test('legacy duplicate is editable but cannot be selected',async t=>{
+  const saved=[{localId:'old',courseCode:'OLD',courseName:'Name CS',credits:3,sections:[]}];
+  const {get,find,click}=await page(t,{saved});
+  click('sourceManual');
+  assert.match(get('manualCourseList').textContent,/đã thuộc mã CS/);
+  assert.ok(find('[data-edit-manual="old"]'));
+  assert.equal(find('#manualCourseList [data-pick-course]'),null);
 });

@@ -12,6 +12,8 @@ import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.smartedu.common.exception.BusinessException;
@@ -31,6 +33,7 @@ public class CourseExcelImportService {
     private final AdminAccessGuard adminAccessGuard;
     private final ActivityLogWriter activityLogWriter;
 
+    @Transactional(isolation = Isolation.SERIALIZABLE)
     public CourseImportDtos.ImportResponse importCourses(
             MultipartFile file
     ) {
@@ -49,6 +52,7 @@ public class CourseExcelImportService {
         try (InputStream input = file.getInputStream();
              Workbook workbook = WorkbookFactory.create(input)) {
 
+            CourseNames names = new CourseNames(courseRepository.findAll());
             Sheet sheet = workbook.getSheetAt(0);
 
             for (int i = 1; i <= sheet.getLastRowNum(); i++) {
@@ -73,10 +77,12 @@ public class CourseExcelImportService {
 
                     BigDecimal credits = new BigDecimal(creditsText);
 
+                    names.check(courseName, courseCode);
                     Course course = courseRepository
                             .findByCourseCodeIgnoreCase(courseCode)
                             .orElseGet(Course::new);
 
+                    String previousName = course.getCourseName();
                     course.setCourseCode(courseCode);
                     course.setCourseName(courseName);
                     course.setCredits(credits);
@@ -84,6 +90,7 @@ public class CourseExcelImportService {
                     course.setIsActive(true);
 
                     courseRepository.save(course);
+                    names.saved(courseCode, previousName, courseName);
 
                     results.add(new CourseImportDtos.ImportRowResult(
                             i + 1,

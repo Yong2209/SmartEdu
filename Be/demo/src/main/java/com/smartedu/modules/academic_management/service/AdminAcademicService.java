@@ -6,6 +6,7 @@ import java.util.Map;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.smartedu.common.exception.BusinessException;
@@ -75,13 +76,14 @@ public class AdminAcademicService {
                 .toList();
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.SERIALIZABLE)
     public AcademicDtos.CourseDto createCourse(AcademicDtos.CourseAdminRequest request) {
         adminAccessGuard.requireAdmin();
         String code = request.courseCode().trim();
         if (courseRepository.findByCourseCodeIgnoreCase(code).isPresent()) {
             throw new BusinessException("Mã học phần đã tồn tại.", HttpStatus.CONFLICT);
         }
+        new CourseNames(courseRepository.findAll()).check(request.courseName(), code);
         Course course = Course.builder()
                 .courseCode(code)
                 .courseName(request.courseName().trim())
@@ -95,7 +97,7 @@ public class AdminAcademicService {
         return courseDto(saved);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.SERIALIZABLE)
     public AcademicDtos.CourseDto updateCourse(Long courseId, AcademicDtos.CourseAdminRequest request) {
         adminAccessGuard.requireAdmin();
         Course course = courseRepository.findById(courseId)
@@ -105,6 +107,7 @@ public class AdminAcademicService {
                 .filter(existing -> !existing.getId().equals(courseId))
                 .ifPresent(existing -> { throw new BusinessException("Mã học phần đã tồn tại.", HttpStatus.CONFLICT); });
 
+        new CourseNames(courseRepository.findAll()).check(request.courseName(), course.getCourseCode());
         course.setCourseCode(code);
         course.setCourseName(request.courseName().trim());
         course.setCredits(request.credits());

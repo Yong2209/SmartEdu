@@ -291,6 +291,34 @@ window.addEventListener("smartedu:student-ready", ({ detail: { request, requestA
     document.querySelectorAll("input[data-partial]").forEach(box => { box.indeterminate = true; });
   }
 
+  const nameKey = c => String(c.courseName ?? "").normalize("NFC").trim().replace(/\s+/gu, " ").toLocaleLowerCase("vi");
+
+  // Old imports remain editable. Catalog records take priority when reserving names.
+  function courseNames(excludeId) {
+    const owners = new Map(), issues = new Map();
+    for (const c of [...allCatalogCourses, ...courses]) owners.set(nameKey(c), courseKey(c));
+    for (const c of manualCourses) {
+      if (excludeId && c.localId === excludeId) continue;
+      const official = catalogCourse(courseKey(c));
+      const owner = owners.get(nameKey(c));
+      if (owner && owner !== courseKey(c)) issues.set(c, "Tên học phần đã thuộc mã " + owner + ".");
+      else if (official && nameKey(official) !== nameKey(c)) issues.set(c, "Mã này thuộc học phần " + official.courseName + ".");
+      else owners.set(nameKey(c), courseKey(c));
+    }
+    return {owners, issues};
+  }
+
+  function nameConflict(incoming, excludeId) {
+    const {owners, issues} = courseNames(excludeId);
+    for (const draft of incoming) {
+      const code = courseKey(draft), owner = owners.get(nameKey(draft));
+      if (owner && owner !== code) return "Tên “" + draft.courseName + "” đã thuộc mã " + owner + ". Không thể dùng mã " + code + ".";
+      if ([...issues.keys()].some(c => courseKey(c) === code)) return "Hãy sửa học phần cũ có mã " + code + " trước khi thêm lớp.";
+      owners.set(nameKey(draft), code);
+    }
+    return "";
+  }
+
   function mergeManualCourses(incoming) {
     let added = 0, skipped = 0;
     for (const draft of incoming) {
@@ -340,16 +368,18 @@ window.addEventListener("smartedu:student-ready", ({ detail: { request, requestA
 
   function renderManualCourses() {
     const query = $("manualCourseSearch").value.trim().toLocaleLowerCase("vi");
+    const {issues} = courseNames();
     const filtered = manualCourses.filter(course => `${course.courseCode} ${course.courseName}`.toLocaleLowerCase("vi").includes(query));
     $("manualCourseList").innerHTML = filtered.length ? filtered.map(course => `
       <div class="manual-course-row" data-manual-course="${esc(course.localId)}">
-        ${courseControl(course, course.sections)}
+        ${issues.has(course) ? "" : courseControl(course, course.sections)}
         <span class="c-bar" style="background:var(--primary)"></span>
         <div class="manual-course-main">
           <div class="manual-course-title"><b>${esc(course.courseCode)} · ${esc(course.courseName)}</b><small>${esc(course.credits)} tín chỉ · ${(course.sections || []).length} lớp</small></div>
+          ${issues.has(course) ? "<strong>" + esc(issues.get(course)) + " Hãy sửa mã hoặc tên trước khi chọn.</strong>" : ""}
           <div class="manual-section-list">${(course.sections || []).map(section => {
             const schedule = (section.meetings || []).map(meeting => `${weekDayLabel(meeting.weekday)} ${formatMeetingTime(meeting)}`).join("; ");
-            return `<div class="manual-section-summary">${sectionControl(course, section)} <b>${esc(section.sectionCode)}</b>${section.className ? ` · ${esc(section.className)}` : ""} · ${esc(schedule || "Chưa có lịch")} · ${esc(section.instructorName || "Chưa có giảng viên")} · ${esc(section.roomName || "Chưa có phòng")}${section.campusName ? ` · ${esc(section.campusName)}` : ""}</div>`;
+            return `<div class="manual-section-summary">${issues.has(course) ? "" : sectionControl(course, section)} <b>${esc(section.sectionCode)}</b>${section.className ? ` · ${esc(section.className)}` : ""} · ${esc(schedule || "Chưa có lịch")} · ${esc(section.instructorName || "Chưa có giảng viên")} · ${esc(section.roomName || "Chưa có phòng")}${section.campusName ? ` · ${esc(section.campusName)}` : ""}</div>`;
           }).join("")}</div>
         </div>
         <div class="manual-course-actions"><button type="button" data-edit-manual="${esc(course.localId)}">Sửa</button><button type="button" data-delete-manual="${esc(course.localId)}">Xóa</button></div>
@@ -434,6 +464,10 @@ window.addEventListener("smartedu:student-ready", ({ detail: { request, requestA
   function saveManualCourse() {
     snapshotManualDraft();
     const draft = {...manualDraft};
+    const conflict = nameConflict([draft], manualEditingId);
+    if (conflict) return toast(conflict);
+    const official = catalogCourse(courseKey(draft));
+    if (manualEditingId && official && nameKey(official) !== nameKey(draft)) return toast("Tên theo danh mục là " + official.courseName + ".");
     const existing = catalogCourse(courseKey(draft)) || manualCourses.find(c => courseKey(c) === courseKey(draft));
     if (!manualEditingId && existing) {
       draft.courseName = existing.courseName;
@@ -721,6 +755,8 @@ window.addEventListener("smartedu:student-ready", ({ detail: { request, requestA
         : await readXlsxRows(file);
       const imported = normalizeImportedRows(rows);
       if (!imported.length) throw new Error("Tệp không có dòng học phần/lớp học phần.");
+      const conflict = nameConflict(imported);
+      if (conflict) throw new Error(conflict);
       mergeManualCourses(imported);
     } catch (error) { toast(error.message || "Không đọc được tệp học phần."); }
   }
