@@ -18,8 +18,12 @@ public final class ScheduleDtos {
             @Positive
             Long registrationPlanId,
 
-            Integer maxOptions
+            Integer maxOptions,
+            List<@NotNull @Positive Long> selectedSectionIds
     ) {
+        public GenerateRequest(Long registrationPlanId, Integer maxOptions) {
+            this(registrationPlanId, maxOptions, null);
+        }
     }
 
     // Thông tin một buổi học

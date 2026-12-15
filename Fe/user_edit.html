@@ -426,6 +426,13 @@ table.h td{padding:18px 20px;border-top:1px solid var(--border);color:#6b7590}ta
 .sel-list{border-top:1px solid var(--border);margin-top:8px;max-height:260px;overflow-y:auto}
 .sel-item{display:flex;align-items:center;justify-content:space-between;padding:11px 2px;border-bottom:1px solid var(--border);font-size:13px;color:#303951}
 .sel-item button{border:0;background:transparent;color:#9aa2b6;font-size:16px;cursor:pointer;padding:2px 6px;border-radius:6px}
+.sel-group{padding:4px 0 10px;border-bottom:1px solid var(--border)}
+.sel-group .sel-item{gap:8px;border:0;overflow-wrap:anywhere;padding:4px 0}
+.sel-group .sel-class{padding-left:12px;border-left:2px solid #e1defd;color:#45506e}
+.sel-class small{display:inline-block;margin-left:6px;color:#555d78}
+.sel-group button{color:#55617a;min-width:32px;min-height:32px}
+.section-choice{display:inline-flex;align-items:center;gap:6px;font-weight:600;cursor:pointer;font-size:12px;color:#48419d;margin:4px 10px 4px 0}
+.section-choice input{width:16px;height:16px;accent-color:var(--primary)}
 .sel-item button:hover{color:#dc2626;background:#fff1f1}
 
 /* Step 2 */
@@ -894,7 +901,7 @@ table.tt td:first-child{border-left:0;text-align:center;vertical-align:middle;ba
 
           <div class="source-tabs" role="tablist" aria-label="Nguồn học phần">
             <button type="button" id="sourceCatalog" class="active" role="tab" aria-selected="true">Danh mục SmartEdu</button>
-            <button type="button" id="sourceManual" role="tab" aria-selected="false">Excel / nhập thủ công</button>
+            <button type="button" id="sourceManual" role="tab" aria-selected="false">Nhập học phần thủ công / Excel</button>
           </div>
 
           <div class="valid-banner">
@@ -910,7 +917,7 @@ table.tt td:first-child{border-left:0;text-align:center;vertical-align:middle;ba
             <div class="box" id="catalogPanel">
               <div class="course-head">
                 <h3>Danh mục học phần mở</h3>
-                <small>Chọn học phần bạn muốn đăng ký</small>
+                <small>Chọn cả môn hoặc mở danh sách để chọn từng lớp.</small>
                 <div class="search-box">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
                   <input type="text" id="schCourseSearch" placeholder="Tìm mã hoặc tên môn...">
@@ -931,7 +938,7 @@ table.tt td:first-child{border-left:0;text-align:center;vertical-align:middle;ba
                   <button class="btn-outline" id="btnAddManualCourse" type="button">+ Thêm học phần</button>
                 </div>
               </div>
-              <div class="manual-source-note">Dữ liệu Excel/nhập tay được dùng để tạo lịch trên trình duyệt. Mỗi dòng Excel là một buổi học; các dòng có cùng mã học phần và mã lớp sẽ được gom thành một lớp nhiều buổi.</div>
+              <div class="manual-source-note">Môn cùng mã được gộp vào danh sách đã chọn. Lớp đã có sẽ được giữ nguyên. Trong tệp, mỗi dòng là một buổi học của lớp.</div>
               <div class="course-list" id="manualCourseList"></div>
             </div>
 
@@ -950,7 +957,7 @@ table.tt td:first-child{border-left:0;text-align:center;vertical-align:middle;ba
                   <small>tín chỉ</small>
                 </div>
               </div>
-              <div id="creditPreview" role="status" style="font-size:14px;line-height:1.55;margin:10px 0;overflow-wrap:anywhere"></div><div class="sel-list" id="schSelList"></div>
+              <div id="creditPreview" role="status" style="font-size:14px;line-height:1.55;margin:10px 0;overflow-wrap:anywhere"></div><div class="sel-list" id="schSelList" aria-label="Học phần và lớp đã chọn"></div>
               <button class="btn-primary w" id="toStep2" type="button" style="margin-top:18px">Tiếp tục thiết lập →</button>
             </div>
           </div>

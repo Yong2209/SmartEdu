@@ -93,6 +93,9 @@ public class ScheduleGenerationService {
 
         validatePrerequisites(userId, selectedCourses);
 
+        // Older clients omit the filter. An explicit empty selection must never expand to all classes.
+        Set<Long> allowedSections = request.selectedSectionIds() == null
+                ? null : new HashSet<>(request.selectedSectionIds());
         List<List<CourseSection>> candidateGroups = new ArrayList<>();
 
         for (RegistrationPlanCourse selected : selectedCourses) {
@@ -106,6 +109,7 @@ public class ScheduleGenerationService {
                     );
 
             sections = sections.stream()
+                    .filter(section -> allowedSections == null || allowedSections.contains(section.getId()))
                     .filter(this::isAvailable)
                     .toList();
 
